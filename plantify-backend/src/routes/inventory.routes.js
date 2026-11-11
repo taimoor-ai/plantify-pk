@@ -1,0 +1,58 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import validate from '../middleware/validate.js';
+import { protect, authorize } from '../middleware/auth.js';
+import {
+  listInventory,
+  getInventory,
+  createInventory,
+  updateInventory,
+  adjustInventory,
+  deleteInventory,
+} from '../controllers/inventory.controller.js';
+
+const router = Router();
+
+const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
+const idParam = z.object({ id: objectId });
+
+const createBody = z.object({
+  plant: objectId,
+  section: objectId,
+  quantity: z.number().int().min(0).default(0),
+  lowStockThreshold: z.number().int().min(0).optional(),
+});
+
+const updateBody = z.object({
+  quantity: z.number().int().min(0).optional(),
+  lowStockThreshold: z.number().int().min(0).optional(),
+});
+
+const adjustBody = z.object({
+  delta: z
+    .number()
+    .int()
+    .refine((n) => n !== 0, 'delta cannot be 0'),
+});
+
+const listQuery = z.object({
+  plant: objectId.optional(),
+  section: objectId.optional(),
+  lowStock: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  page: z.string().optional(),
+  limit: z.string().optional(),
+});
+
+router.use(protect, authorize('admin', 'staff'));
+
+router.get('/', validate({ query: listQuery }), listInventory);
+router.get('/:id', validate({ params: idParam }), getInventory);
+router.post('/', validate({ body: createBody }), createInventory);
+router.patch('/:id', validate({ params: idParam, body: updateBody }), updateInventory);
+router.patch('/:id/adjust', validate({ params: idParam, body: adjustBody }), adjustInventory);
+router.delete('/:id', authorize('admin'), validate({ params: idParam }), deleteInventory);
+
+export default router;

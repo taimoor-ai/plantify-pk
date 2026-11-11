@@ -1,0 +1,38 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import validate from '../middleware/validate.js';
+import { protect, authorize } from '../middleware/auth.js';
+import {
+  listSections,
+  getSection,
+  createSection,
+  updateSection,
+  deleteSection,
+} from '../controllers/section.controller.js';
+
+const router = Router();
+
+const idParam = z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id') });
+
+const sectionBody = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(500).optional(),
+  watering: z
+    .object({
+      moistureThreshold: z.number().min(0).max(100).optional(),
+      durationMinutes: z.number().min(1).optional(),
+      skipIfRain: z.boolean().optional(),
+    })
+    .optional(),
+  isActive: z.boolean().optional(),
+});
+
+router.use(protect, authorize('admin', 'staff'));
+
+router.get('/', listSections);
+router.get('/:id', validate({ params: idParam }), getSection);
+router.post('/', validate({ body: sectionBody }), createSection);
+router.patch('/:id', validate({ params: idParam, body: sectionBody.partial() }), updateSection);
+router.delete('/:id', authorize('admin'), validate({ params: idParam }), deleteSection);
+
+export default router;

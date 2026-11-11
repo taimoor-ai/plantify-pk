@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import authRoutes from './auth.routes.js';
+import plantRoutes from './plant.routes.js';
+import sectionRoutes from './section.routes.js';
+import inventoryRoutes from './inventory.routes.js';
+
+const router = Router();
+
+router.get('/health', (_req, res) => {
+  res.json({ success: true, status: 'ok', uptime: process.uptime() });
+});
+
+router.use('/auth', authRoutes);
+router.use('/plants', plantRoutes);
+router.use('/sections', sectionRoutes);
+router.use('/inventory', inventoryRoutes);
+
+// Aage yahan naye modules judein: orders, bills, passports, suppliers, campaigns ...
+
+export default router;
