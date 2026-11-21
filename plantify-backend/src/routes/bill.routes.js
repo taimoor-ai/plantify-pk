@@ -20,19 +20,23 @@ const numberParam = z.object({
   number: z.string().trim().regex(/^(PL|QT)-\d{4}-\d{4,}$/i, 'Invalid bill number, e.g. PL-2026-0007'),
 });
 
-// Plant wali line: { plant, quantity, section?, unitPrice? }
-// Custom line (pot, khaad, service): { name, unitPrice, quantity }
+// 1) Catalog ki plant:  { plant, quantity, section?, unitPrice?, affectsStock? }
+// 2) Catalog mein nahi:  { kind: "other_plant", name, unitPrice, quantity }   (track hoti hai, stock nahi ghatta)
+// 3) Custom (pot, khaad, service): { name, unitPrice, quantity }   (kind likhna zaroori nahi)
 const item = z
   .object({
     plant: objectId.optional(),
     section: objectId.optional(),
+    kind: z.enum(['other_plant', 'custom']).optional(), // sirf plant id ke baghair wali lines ke liye
+    affectsStock: z.boolean().optional(), // false => catalog plant ho kar bhi stock na ghatao
     name: z.string().trim().min(1).max(150).optional(),
     unitPrice: z.number().min(0).max(10_000_000).optional(),
     quantity: z.number().int().min(1).max(100_000),
   })
   .refine((i) => i.plant || (i.name && i.unitPrice !== undefined), {
-    message: 'A custom item needs name and unitPrice (or give a plant id)',
-  });
+    message: 'An item without a plant id needs name and unitPrice',
+  })
+  .refine((i) => !(i.plant && i.kind), { message: 'kind is only for items without a plant id' });
 
 const discount = z
   .object({

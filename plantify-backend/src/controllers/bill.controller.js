@@ -3,7 +3,7 @@ import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { getPagination, pageMeta } from '../utils/pagination.js';
 import { nextBillNumber } from '../services/numbering.js';
-import { buildItems, computeTotals, assertCustomerUsable } from '../services/billing.js';
+import { buildItems, computeTotals, assertCustomerUsable, stockWarnings } from '../services/billing.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -32,7 +32,8 @@ export const createBill = asyncHandler(async (req, res) => {
     createdBy: req.user._id,
   });
 
-  res.status(201).json({ success: true, data: bill });
+  // Stock na ho to bill phir bhi banti hai; warnings sirf batati hain ke us line par stock nahi ghatega
+  res.status(201).json({ success: true, data: bill, warnings: await stockWarnings(lines) });
 });
 
 export const listBills = asyncHandler(async (req, res) => {
@@ -68,7 +69,7 @@ export const getBill = asyncHandler(async (req, res) => {
     .populate('customer', customerFields)
     .populate('createdBy', 'name');
   if (!bill) throw ApiError.notFound('Bill not found');
-  res.json({ success: true, data: bill });
+  res.json({ success: true, data: bill, warnings: await draftWarnings(bill) });
 });
 
 // Counter par bill number se seedha dhoondna: GET /api/bills/number/PL-2026-0007
@@ -77,8 +78,11 @@ export const getBillByNumber = asyncHandler(async (req, res) => {
     .populate('customer', customerFields)
     .populate('createdBy', 'name');
   if (!bill) throw ApiError.notFound('Bill not found');
-  res.json({ success: true, data: bill });
+  res.json({ success: true, data: bill, warnings: await draftWarnings(bill) });
 });
+
+// Stock warnings sirf draft ke liye maani rakhti hain
+const draftWarnings = async (bill) => (bill.status === 'draft' ? stockWarnings(bill.items) : []);
 
 // Sirf draft edit hoti hai. Confirm ke baad bill badalti nahi (cancel/return alag tareeqe se).
 export const updateBill = asyncHandler(async (req, res) => {
@@ -108,7 +112,7 @@ export const updateBill = asyncHandler(async (req, res) => {
   if (validUntil !== undefined && bill.type === 'quotation') bill.validUntil = validUntil;
 
   await bill.save();
-  res.json({ success: true, data: bill });
+  res.json({ success: true, data: bill, warnings: await stockWarnings(lines) });
 });
 
 // Bill delete nahi hoti (hisaab ka record), cancel hoti hai. Abhi sirf draft cancel hoti hai;

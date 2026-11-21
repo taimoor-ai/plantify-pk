@@ -129,7 +129,11 @@ Plants list/detail mein `stockStatus` (`in_stock` / `low_stock` / `out_of_stock`
 
 - **Bill number**: `PL-2026-0001` (bill) aur `QT-2026-0001` (quotation). Har type + saal ka alag atomic counter. Saal Pakistan ke waqt se.
 - **Customer optional**: bina detail wale customer ki bill bina `customer` ke banti hai. Bill number hi uski pehchan hai.
-- **Items**: `{ plant, quantity, section?, unitPrice? }` (plant ka naam aur rate snapshot ho jata hai; `unitPrice` se bargaining wala rate) ya custom line `{ name, unitPrice, quantity }` (pot, khaad, service; na stock, na passport).
+- **Items (3 tarah ki lines)**:
+  1. Catalog ki plant: `{ plant, quantity, section?, unitPrice?, affectsStock? }`. Naam aur rate snapshot hota hai; `unitPrice` se bargaining wala rate. Catalog mein price na ho to `unitPrice` dena zaroori.
+  2. Catalog mein nahi wali plant: `{ "kind": "other_plant", name, unitPrice, quantity }`. Bill aur records mein track hoti hai, stock nahi ghatta.
+  3. Custom (pot, khaad, service): `{ name, unitPrice, quantity }`. Na stock, na passport.
+- **Bill kabhi stock ki wajah se block nahi hoti.** Catalog plant ka stock na ho (inventory row nahi, 0, ya kam) to bill phir bhi banti hai aur response mein `warnings` aati hain (`no_stock` / `insufficient_stock`). Confirm par (Step 3) stock sirf tab ghatega jab poori quantity maujood ho; warna us line par stock nahi ghatega. `affectsStock: false` bhej kar kisi line ka stock manually band kar sakte ho.
 - **Hisaab server par**: `subtotal`, `discountAmount` (amount ya percent, subtotal se zyada nahi), `deliveryCharge`, `total`. Client ka bheja hua total/number ignore hota hai.
 - **Edit/cancel**: sirf `draft`. Bill delete nahi hoti, cancel hoti hai (hisaab ka record). Confirm, payments aur stock minus Step 3 mein.
 - **Public nahi**: saare `/api/bills` routes staff-only hain. Public URL (Plant Passport) par customer ya paise ki koi cheez nahi aayegi.

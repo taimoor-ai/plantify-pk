@@ -8,8 +8,12 @@ export const DISCOUNT_TYPES = ['amount', 'percent'];
 // Bill ki ek line. Naam/price ka *snapshot* rakhte hain taake baad mein plant ka rate
 // ya naam badle to purani bill na badle.
 const itemSchema = new mongoose.Schema({
-  kind: { type: String, enum: ['plant', 'custom'], required: true }, // custom = pot, khaad, service ...
+  // plant       = catalog ki plant (stock record ho to confirm par stock ghatega)
+  // other_plant = plant jo catalog mein nahi (naam khud likha): bill + records mein track hoti hai, stock nahi ghatta
+  // custom      = plant nahi (pot, khaad, service ...): stock nahi, passport nahi
+  kind: { type: String, enum: ['plant', 'other_plant', 'custom'], required: true },
   plant: { type: mongoose.Schema.Types.ObjectId, ref: 'Plant' }, // sirf kind=plant
+  affectsStock: { type: Boolean, default: false }, // true => confirm par stock ghatane ki koshish (Step 3)
   section: { type: mongoose.Schema.Types.ObjectId, ref: 'Section' }, // stock kis section se (Step 3 mein zaroori)
   name: { type: String, required: true, trim: true, maxlength: 150 },
   listPrice: { type: Number, min: 0 }, // catalog price us waqt (custom item mein nahi)
