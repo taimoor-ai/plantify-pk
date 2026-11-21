@@ -8,18 +8,21 @@ Stack: Node.js + Express + MongoDB (Mongoose), JavaScript (ES modules).
 ```bash
 npm install
 cp .env.example .env      # phir .env mein MONGODB_URI aur JWT_SECRET set karo
-npm run seed              # admin user + sample sections/plants/inventory
+npm run seed:reset        # admin user + sections, bimariyan, plants (labels ke saath), inventory
 npm run dev               # http://localhost:5000/api/health
 ```
 
 Seed ke baad login: `admin@plantify.pk` / `Admin@12345` (`.env` mein badal sakte ho). **Production mein password zaroor badlo.**
+
+> **Purana seed chala chuke ho?** Plant model badal gaya hai (`careInfo` ki jagah `care`, naye fields). Isliye ek baar `npm run seed:reset` chalao. Ye sections/plants/conditions/inventory saaf karke naye sire se banata hai (users ko nahi chhoota). Normal `npm run seed` safe hai aur dobara chalane par duplicate nahi banata.
 
 ## Folder structure
 
 ```
 src/
   config/        env validation, db connection
-  models/        User, Plant, Section, Inventory
+  models/        User, Plant, Condition, Section, Inventory
+  services/      availability (stock status, alternatives)
   controllers/   request handlers
   routes/        route definitions + zod validation
   middleware/    auth (JWT + roles), validate, error handler
@@ -54,6 +57,10 @@ Auth header: `Authorization: Bearer <token>`
 | GET | `/api/plants/:id` | public |
 | POST / PATCH | `/api/plants`, `/api/plants/:id` | admin, staff |
 | DELETE | `/api/plants/:id` (soft delete) | admin |
+| GET | `/api/conditions?type=&q=` , `/api/conditions/:id` | public (active only) |
+| POST / PATCH | `/api/conditions`, `/api/conditions/:id` | admin, staff |
+| DELETE | `/api/conditions/:id` (agar kisi plant mein use ho raha ho to 409) | admin |
+| **POST** | **`/api/detections/resolve`** body `{ "label": "...", "confidence": 0.92 }` | public |
 | GET/POST/PATCH | `/api/sections` | admin, staff |
 | DELETE | `/api/sections/:id` | admin |
 | GET | `/api/inventory?plant=&section=&lowStock=true` | admin, staff |
@@ -64,6 +71,52 @@ Auth header: `Authorization: Bearer <token>`
 
 Responses: `{ success: true, data, meta? }` ya error par `{ success: false, message, details? }`.
 
+## Plant, Condition, Inventory: teen alag layers
+
+| Collection | Kya hai |
+|---|---|
+| **Plant** | Knowledge base: naam, care, routine, aam bimariyan, ML labels. Nursery ke paas ho ya na ho. `isSellable: false` ho to sirf information (price zaroori nahi) |
+| **Condition** | Bimari/masla (pest_damage, yellowing, leaf_scorch ...): symptoms, causes, treatment steps, prevention. Ek condition kai plants par lagu hoti hai |
+| **Inventory** | Stock: plant + section + quantity. Total stock hamesha yahin se calculate hota hai |
+
+### ML labels kaise jurte hain
+
+Har plant ke `mlClasses` mein model ke exact class names hote hain:
+
+```json
+"mlClasses": [
+  { "label": "money_plant_healthy",     "condition": null },
+  { "label": "money_plant_pest_damage", "condition": "<Condition _id>" }
+]
+```
+
+- `condition: null` ka matlab **healthy**
+- Labels automatically normalize hote hain (`"Money-Plant Healthy"` -> `money_plant_healthy`)
+- Ek label sirf ek plant ka ho sakta hai (database level par unique)
+- Model ki spelling jaisi hai wahi rakho (jaise `draecena_makai_patta_healthy`), warna match nahi hoga
+
+**Labels check karna** (training ke baad Colab mein `json.dump(class_names, open('labels.json','w'))`):
+
+```bash
+npm run check-labels -- labels.json
+```
+Ye batata hai kaunse model labels database mein **MISSING** hain, aur kaunse database labels model mein nahi hain (spelling ka farq).
+
+### Detection flow: `POST /api/detections/resolve`
+
+App model ka label (aur confidence) bhejti hai. Response mein hamesha `status` hota hai:
+
+| status | Matlab | App kya dikhaye |
+|---|---|---|
+| `identified` | Plant mil gayi | `plant` (care), `detected.condition` (null = healthy), `careRoutine`, `availability`, `alternatives` |
+| `low_confidence` | Confidence `DETECTION_MIN_CONFIDENCE` (default 0.6) se kam | "Dobara saaf photo lein" |
+| `not_plant` | Photo mein plant nahi | "Plant nazar nahi aaya" |
+| `unknown_label` | Model ne pehchana magar database mein nahi | "Pehchan hui, magar details abhi available nahi" (server log mein warning aati hai) |
+
+`identified` mein `availability.canBuy` false ho (stock khatam ya `isSellable: false`) to `alternatives` mein same category ke available plants aate hain.
+
+Plants list/detail mein `stockStatus` (`in_stock` / `low_stock` / `out_of_stock`) aata hai; exact quantity sirf staff ko. Customers ko `mlClasses` nahi dikhti.
+
 ## Naya module kaise add karein
 
 1. `models/X.js`
@@ -73,6 +126,7 @@ Responses: `{ success: true, data, meta? }` ya error par `{ success: false, mess
 
 ## Next modules (roadmap)
 
+- Image upload + ML service (FastAPI) se `/detections/resolve` ko jorna
 - Customer, Order, Bill/Quotation (QR print ke saath)
 - PlantPassport (Plant ID + lifecycle)
 - Supplier + LedgerEntry (seed ledger)

@@ -10,6 +10,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   CLIENT_ORIGINS: z.string().default('http://localhost:5173'),
+  // Isse kam confidence par detection ko "pehchaan nahi hui" mana jata hai
+  DETECTION_MIN_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.6),
   SEED_ADMIN_NAME: z.string().default('Admin'),
   SEED_ADMIN_EMAIL: z.string().email().default('admin@plantify.pk'),
   SEED_ADMIN_PASSWORD: z.string().min(8).default('Admin@12345'),

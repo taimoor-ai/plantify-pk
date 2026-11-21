@@ -10,7 +10,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/scripts/seed.js"
+    "seed": "node src/scripts/seed.js",
+    "seed:reset": "node src/scripts/seed.js --reset",
+    "check-labels": "node src/scripts/checkLabels.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

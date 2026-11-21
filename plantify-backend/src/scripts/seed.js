@@ -2,24 +2,23 @@ import env from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import User, { ROLES } from '../models/User.js';
 import Plant from '../models/Plant.js';
+import Condition from '../models/Condition.js';
 import Section from '../models/Section.js';
 import Inventory from '../models/Inventory.js';
+import { sections, conditions, plants } from './seedData.js';
 
-const sections = [
-  { name: 'Rose Section', description: 'Roses aur flowering shrubs', watering: { moistureThreshold: 45, durationMinutes: 12 } },
-  { name: 'Sunflower Section', description: 'Seasonal flowers', watering: { moistureThreshold: 35, durationMinutes: 8 } },
-  { name: 'Indoor Greenhouse', description: 'Money plant, snake plant, palms', watering: { moistureThreshold: 40, durationMinutes: 6 } },
-];
-
-const plants = [
-  { name: 'Money Plant', urduName: 'منی پلانٹ', scientificName: 'Epipremnum aureum', category: 'indoor', price: 350, tags: ['indoor', 'low-light'], careInfo: { water: 'Hafte mein 1-2 baar', sunlight: 'Indirect light', soil: 'Well-drained' }, section: 'Indoor Greenhouse', quantity: 120 },
-  { name: 'Snake Plant', urduName: 'سانپ پودا', scientificName: 'Dracaena trifasciata', category: 'indoor', price: 600, tags: ['indoor', 'low-maintenance'], careInfo: { water: '10-14 din baad', sunlight: 'Low to bright', soil: 'Sandy' }, section: 'Indoor Greenhouse', quantity: 60 },
-  { name: 'Rose (Desi)', urduName: 'گلاب', scientificName: 'Rosa indica', category: 'flowering', price: 250, tags: ['outdoor', 'flowering'], careInfo: { water: 'Rozana subah', sunlight: 'Full sun 6+ ghante', soil: 'Loamy' }, section: 'Rose Section', quantity: 200 },
-  { name: 'Sunflower', urduName: 'سورج مکھی', scientificName: 'Helianthus annuus', category: 'seasonal', price: 120, tags: ['outdoor', 'seasonal'], careInfo: { water: 'Din mein ek baar', sunlight: 'Full sun', soil: 'Well-drained' }, section: 'Sunflower Section', quantity: 150 },
-];
+// npm run seed            -> safe: upsert, dobara chalane par duplicate nahi banta
+// npm run seed -- --reset -> sections/plants/conditions/inventory saaf karke naye sire se (users nahi chhoota)
+const reset = process.argv.includes('--reset');
 
 async function seed() {
   await connectDB();
+
+  if (reset) {
+    await Promise.all([Inventory.deleteMany({}), Plant.deleteMany({}), Condition.deleteMany({}), Section.deleteMany({})]);
+    await Promise.all([Plant.syncIndexes(), Condition.syncIndexes()]); // purane/badle hue indexes theek karo
+    console.log('Reset: sections, plants, conditions, inventory cleared.');
+  }
 
   // Admin
   let admin = await User.findOne({ email: env.SEED_ADMIN_EMAIL });
@@ -41,17 +40,52 @@ async function seed() {
     sectionByName[s.name] = await Section.findOneAndUpdate({ name: s.name }, s, { upsert: true, new: true });
   }
 
-  // Plants + inventory (dobara run karne par duplicate nahi banta)
-  for (const { section, quantity, ...plantData } of plants) {
-    const plant = await Plant.findOneAndUpdate({ name: plantData.name }, plantData, { upsert: true, new: true });
-    await Inventory.findOneAndUpdate(
-      { plant: plant._id, section: sectionByName[section]._id },
-      { $setOnInsert: { quantity } },
-      { upsert: true }
-    );
+  // Conditions
+  const conditionByKey = {};
+  for (const c of conditions) {
+    let doc = await Condition.findOne({ key: c.key });
+    if (!doc) doc = new Condition({ key: c.key });
+    doc.set(c);
+    await doc.save();
+    conditionByKey[c.key] = doc;
   }
 
-  console.log(`Seeded ${sections.length} sections, ${plants.length} plants with inventory.`);
+  const cid = (key) => {
+    if (key === null) return null;
+    if (!conditionByKey[key]) throw new Error(`Unknown condition key in seed data: "${key}"`);
+    return conditionByKey[key]._id;
+  };
+
+  // Plants + inventory
+  let stockRows = 0;
+  for (const { stock = [], mlClasses = [], commonConditions = [], ...data } of plants) {
+    let plant = await Plant.findOne({ name: data.name });
+    if (!plant) plant = new Plant({ name: data.name });
+
+    plant.set({
+      ...data,
+      mlClasses: mlClasses.map((m) => ({ label: m.label, condition: cid(m.condition) })),
+      commonConditions: commonConditions.map((c) => ({ condition: cid(c.condition), notes: c.notes })),
+    });
+    await plant.save();
+
+    for (const row of stock) {
+      const section = sectionByName[row.section];
+      if (!section) throw new Error(`Unknown section in seed data: "${row.section}"`);
+      await Inventory.findOneAndUpdate(
+        { plant: plant._id, section: section._id },
+        { $setOnInsert: { quantity: row.quantity } },
+        { upsert: true }
+      );
+      stockRows += 1;
+    }
+  }
+
+  const labelCount = plants.reduce((n, p) => n + (p.mlClasses?.length || 0), 0);
+  console.log(
+    `Seeded ${sections.length} sections, ${conditions.length} conditions, ${plants.length} plants ` +
+      `(${labelCount} ML labels mapped), ${stockRows} inventory rows.`
+  );
   await disconnectDB();
 }
 

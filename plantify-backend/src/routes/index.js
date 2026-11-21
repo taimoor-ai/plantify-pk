@@ -3,6 +3,8 @@ import authRoutes from './auth.routes.js';
 import plantRoutes from './plant.routes.js';
 import sectionRoutes from './section.routes.js';
 import inventoryRoutes from './inventory.routes.js';
+import conditionRoutes from './condition.routes.js';
+import detectionRoutes from './detection.routes.js';
 
 const router = Router();
 
@@ -14,6 +16,8 @@ router.use('/auth', authRoutes);
 router.use('/plants', plantRoutes);
 router.use('/sections', sectionRoutes);
 router.use('/inventory', inventoryRoutes);
+router.use('/conditions', conditionRoutes);
+router.use('/detections', detectionRoutes);
 
 // Aage yahan naye modules judein: orders, bills, passports, suppliers, campaigns ...
 

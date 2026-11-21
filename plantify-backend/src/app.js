@@ -21,9 +21,7 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 if (!env.isProd) app.use(morgan('dev'));
-app.use("/", (req, res) => {
-  res.json({ message: "Welcome to Plantify API" });
-});
+
 app.use('/api', routes);
 
 app.use(notFound);
