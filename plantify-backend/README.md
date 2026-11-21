@@ -61,6 +61,14 @@ Auth header: `Authorization: Bearer <token>`
 | POST / PATCH | `/api/conditions`, `/api/conditions/:id` | admin, staff |
 | DELETE | `/api/conditions/:id` (agar kisi plant mein use ho raha ho to 409) | admin |
 | **POST** | **`/api/detections/resolve`** body `{ "label": "...", "confidence": 0.92 }` | public |
+| GET | `/api/customers?q=&type=&includeInactive=` (naam/phone/company search) | admin, staff |
+| POST / PATCH | `/api/customers`, `/api/customers/:id` | admin, staff |
+| DELETE | `/api/customers/:id` (soft delete) | admin |
+| POST | `/api/bills` (bill ya quotation, draft banti hai) | admin, staff |
+| GET | `/api/bills?type=&status=&customer=&q=&from=&to=` | admin, staff |
+| GET | `/api/bills/:id`, `/api/bills/number/PL-2026-0007` | admin, staff |
+| PATCH | `/api/bills/:id` (sirf draft) | admin, staff |
+| POST | `/api/bills/:id/cancel` body `{ "reason": "..." }` (abhi sirf draft) | admin, staff |
 | GET/POST/PATCH | `/api/sections` | admin, staff |
 | DELETE | `/api/sections/:id` | admin |
 | GET | `/api/inventory?plant=&section=&lowStock=true` | admin, staff |
@@ -116,6 +124,15 @@ App model ka label (aur confidence) bhejti hai. Response mein hamesha `status` h
 `identified` mein `availability.canBuy` false ho (stock khatam ya `isSellable: false`) to `alternatives` mein same category ke available plants aate hain.
 
 Plants list/detail mein `stockStatus` (`in_stock` / `low_stock` / `out_of_stock`) aata hai; exact quantity sirf staff ko. Customers ko `mlClasses` nahi dikhti.
+
+## Billing (Step 2)
+
+- **Bill number**: `PL-2026-0001` (bill) aur `QT-2026-0001` (quotation). Har type + saal ka alag atomic counter. Saal Pakistan ke waqt se.
+- **Customer optional**: bina detail wale customer ki bill bina `customer` ke banti hai. Bill number hi uski pehchan hai.
+- **Items**: `{ plant, quantity, section?, unitPrice? }` (plant ka naam aur rate snapshot ho jata hai; `unitPrice` se bargaining wala rate) ya custom line `{ name, unitPrice, quantity }` (pot, khaad, service; na stock, na passport).
+- **Hisaab server par**: `subtotal`, `discountAmount` (amount ya percent, subtotal se zyada nahi), `deliveryCharge`, `total`. Client ka bheja hua total/number ignore hota hai.
+- **Edit/cancel**: sirf `draft`. Bill delete nahi hoti, cancel hoti hai (hisaab ka record). Confirm, payments aur stock minus Step 3 mein.
+- **Public nahi**: saare `/api/bills` routes staff-only hain. Public URL (Plant Passport) par customer ya paise ki koi cheez nahi aayegi.
 
 ## Naya module kaise add karein
 

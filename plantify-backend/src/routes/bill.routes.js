@@ -1,0 +1,78 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import validate from '../middleware/validate.js';
+import { protect, authorize } from '../middleware/auth.js';
+import {
+  createBill,
+  listBills,
+  getBill,
+  getBillByNumber,
+  updateBill,
+  cancelBill,
+} from '../controllers/bill.controller.js';
+import { BILL_TYPES, BILL_STATUSES, DISCOUNT_TYPES } from '../models/Bill.js';
+
+const router = Router();
+
+const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
+const idParam = z.object({ id: objectId });
+const numberParam = z.object({
+  number: z.string().trim().regex(/^(PL|QT)-\d{4}-\d{4,}$/i, 'Invalid bill number, e.g. PL-2026-0007'),
+});
+
+// Plant wali line: { plant, quantity, section?, unitPrice? }
+// Custom line (pot, khaad, service): { name, unitPrice, quantity }
+const item = z
+  .object({
+    plant: objectId.optional(),
+    section: objectId.optional(),
+    name: z.string().trim().min(1).max(150).optional(),
+    unitPrice: z.number().min(0).max(10_000_000).optional(),
+    quantity: z.number().int().min(1).max(100_000),
+  })
+  .refine((i) => i.plant || (i.name && i.unitPrice !== undefined), {
+    message: 'A custom item needs name and unitPrice (or give a plant id)',
+  });
+
+const discount = z
+  .object({
+    type: z.enum(DISCOUNT_TYPES),
+    value: z.number().min(0),
+  })
+  .refine((d) => d.type !== 'percent' || d.value <= 100, { message: 'Percent discount cannot exceed 100' });
+
+const billBody = z.object({
+  type: z.enum(BILL_TYPES).optional(),
+  customer: objectId.nullable().optional(), // optional: bina customer ke bhi bill ban sakti hai
+  items: z.array(item).min(1, 'At least one item is required').max(100),
+  discount: discount.optional(),
+  deliveryCharge: z.number().min(0).optional(),
+  notes: z.string().trim().max(1000).optional(),
+  validUntil: z.coerce.date().optional(), // sirf quotation
+});
+
+const updateBody = billBody.omit({ type: true }).partial();
+
+const listQuery = z.object({
+  type: z.enum(BILL_TYPES).optional(),
+  status: z.enum(BILL_STATUSES).optional(),
+  customer: objectId.optional(),
+  q: z.string().trim().max(30).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page: z.string().optional(),
+  limit: z.string().optional(),
+});
+
+const cancelBody = z.object({ reason: z.string().trim().max(300).optional() });
+
+router.use(protect, authorize('admin', 'staff')); // Bills poori tarah staff-only; kuch public nahi
+
+router.get('/', validate({ query: listQuery }), listBills);
+router.post('/', validate({ body: billBody }), createBill);
+router.get('/number/:number', validate({ params: numberParam }), getBillByNumber); // /:id se pehle
+router.get('/:id', validate({ params: idParam }), getBill);
+router.patch('/:id', validate({ params: idParam, body: updateBody }), updateBill);
+router.post('/:id/cancel', validate({ params: idParam, body: cancelBody }), cancelBill);
+
+export default router;

@@ -5,6 +5,8 @@ import sectionRoutes from './section.routes.js';
 import inventoryRoutes from './inventory.routes.js';
 import conditionRoutes from './condition.routes.js';
 import detectionRoutes from './detection.routes.js';
+import customerRoutes from './customer.routes.js';
+import billRoutes from './bill.routes.js';
 
 const router = Router();
 
@@ -18,6 +20,8 @@ router.use('/sections', sectionRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/conditions', conditionRoutes);
 router.use('/detections', detectionRoutes);
+router.use('/customers', customerRoutes);
+router.use('/bills', billRoutes);
 
 // Aage yahan naye modules judein: orders, bills, passports, suppliers, campaigns ...
 
