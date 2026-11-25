@@ -8,9 +8,13 @@ import {
   getBill,
   getBillByNumber,
   updateBill,
-  cancelBill,
+  confirm,
+  addBillPayment,
+  convert,
+  cancel,
 } from '../controllers/bill.controller.js';
-import { BILL_TYPES, BILL_STATUSES, DISCOUNT_TYPES } from '../models/Bill.js';
+import { listBillPassports, issueBillPassports } from '../controllers/passport.controller.js';
+import { BILL_TYPES, BILL_STATUSES, DISCOUNT_TYPES, PAYMENT_METHODS } from '../models/Bill.js';
 
 const router = Router();
 
@@ -70,6 +74,24 @@ const listQuery = z.object({
 
 const cancelBody = z.object({ reason: z.string().trim().max(300).optional() });
 
+const paymentBody = z.object({
+  amount: z.number().positive().max(1_000_000_000),
+  method: z.enum(PAYMENT_METHODS),
+  reference: z.string().trim().max(100).optional(), // transaction id / cheque number
+  note: z.string().trim().max(300).optional(),
+});
+
+// Confirm ke saath chahein to pehli payment bhi (counter par paise lete waqt)
+const confirmBody = z.object({ payment: paymentBody.optional() });
+
+// ?qr=true => har pasport ke saath QR image (data URL), bill par print karne ke liye
+const qrQuery = z.object({
+  qr: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+});
+
 router.use(protect, authorize('admin', 'staff')); // Bills poori tarah staff-only; kuch public nahi
 
 router.get('/', validate({ query: listQuery }), listBills);
@@ -77,6 +99,11 @@ router.post('/', validate({ body: billBody }), createBill);
 router.get('/number/:number', validate({ params: numberParam }), getBillByNumber); // /:id se pehle
 router.get('/:id', validate({ params: idParam }), getBill);
 router.patch('/:id', validate({ params: idParam, body: updateBody }), updateBill);
-router.post('/:id/cancel', validate({ params: idParam, body: cancelBody }), cancelBill);
+router.post('/:id/confirm', validate({ params: idParam, body: confirmBody }), confirm);
+router.post('/:id/payments', validate({ params: idParam, body: paymentBody }), addBillPayment);
+router.post('/:id/convert', validate({ params: idParam }), convert);
+router.get('/:id/passports', validate({ params: idParam, query: qrQuery }), listBillPassports);
+router.post('/:id/passports', validate({ params: idParam, query: qrQuery }), issueBillPassports);
+router.post('/:id/cancel', validate({ params: idParam, body: cancelBody }), cancel);
 
 export default router;

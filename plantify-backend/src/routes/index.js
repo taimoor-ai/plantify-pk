@@ -7,6 +7,7 @@ import conditionRoutes from './condition.routes.js';
 import detectionRoutes from './detection.routes.js';
 import customerRoutes from './customer.routes.js';
 import billRoutes from './bill.routes.js';
+import passportRoutes from './passport.routes.js';
 
 const router = Router();
 
@@ -22,6 +23,7 @@ router.use('/conditions', conditionRoutes);
 router.use('/detections', detectionRoutes);
 router.use('/customers', customerRoutes);
 router.use('/bills', billRoutes);
+router.use('/passports', passportRoutes);
 
 // Aage yahan naye modules judein: orders, bills, passports, suppliers, campaigns ...
 

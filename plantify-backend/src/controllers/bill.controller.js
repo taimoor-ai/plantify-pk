@@ -4,10 +4,15 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { getPagination, pageMeta } from '../utils/pagination.js';
 import { nextBillNumber } from '../services/numbering.js';
 import { buildItems, computeTotals, assertCustomerUsable, stockWarnings } from '../services/billing.js';
+import { confirmBill, addPayment, convertQuotation, cancelBill as cancelBillFlow } from '../services/billFlow.js';
+import { passportSummary } from '../services/passports.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const customerFields = 'name phone city companyName';
+
+// Stock warnings sirf draft ke liye maani rakhti hain
+const draftWarnings = async (bill) => (bill.status === 'draft' ? stockWarnings(bill.items) : []);
 
 export const createBill = asyncHandler(async (req, res) => {
   const { type = 'bill', customer, items, discount, deliveryCharge = 0, notes, validUntil } = req.body;
@@ -81,19 +86,15 @@ export const getBillByNumber = asyncHandler(async (req, res) => {
   res.json({ success: true, data: bill, warnings: await draftWarnings(bill) });
 });
 
-// Stock warnings sirf draft ke liye maani rakhti hain
-const draftWarnings = async (bill) => (bill.status === 'draft' ? stockWarnings(bill.items) : []);
-
-// Sirf draft edit hoti hai. Confirm ke baad bill badalti nahi (cancel/return alag tareeqe se).
+// Sirf draft edit hoti hai. Update conditional hai (status abhi bhi draft ho), isliye agar isi
+// dauran koi bill confirm kar de to edit reject ho jati hai; confirmed bill ke items kabhi nahi badalte.
 export const updateBill = asyncHandler(async (req, res) => {
   const bill = await Bill.findById(req.params.id);
   if (!bill) throw ApiError.notFound('Bill not found');
   if (bill.status !== 'draft') throw ApiError.conflict(`Only draft bills can be edited (this one is ${bill.status})`);
 
   const { customer, items, discount, deliveryCharge, notes, validUntil } = req.body;
-
   if (customer) await assertCustomerUsable(customer);
-  if (customer !== undefined) bill.customer = customer || undefined; // null => customer hata do
 
   // items na aayen to purani lines rahengi; aayen to naye sire se (current price ke snapshot ke saath)
   const lines = items ? await buildItems(items) : bill.items.map((i) => i.toObject());
@@ -101,33 +102,53 @@ export const updateBill = asyncHandler(async (req, res) => {
   const newDelivery = deliveryCharge ?? bill.deliveryCharge;
   const totals = computeTotals(lines, newDiscount, newDelivery);
 
-  bill.set({
-    items: lines,
-    itemCount: lines.length,
-    discount: newDiscount,
-    deliveryCharge: newDelivery,
-    ...totals,
-  });
-  if (notes !== undefined) bill.notes = notes;
-  if (validUntil !== undefined && bill.type === 'quotation') bill.validUntil = validUntil;
+  const set = { items: lines, itemCount: lines.length, discount: newDiscount, deliveryCharge: newDelivery, ...totals };
+  const update = { $set: set };
+  if (notes !== undefined) set.notes = notes;
+  if (validUntil !== undefined && bill.type === 'quotation') set.validUntil = validUntil;
+  if (customer !== undefined) {
+    if (customer) set.customer = customer;
+    else update.$unset = { customer: 1 }; // null => customer hata do
+  }
 
-  await bill.save();
-  res.json({ success: true, data: bill, warnings: await stockWarnings(lines) });
+  const updated = await Bill.findOneAndUpdate({ _id: bill._id, status: 'draft' }, update, {
+    new: true,
+    runValidators: true,
+  });
+  if (!updated) throw ApiError.conflict('This bill was just changed by someone else (maybe confirmed). Please reload.');
+
+  res.json({ success: true, data: updated, warnings: await stockWarnings(lines) });
 });
 
-// Bill delete nahi hoti (hisaab ka record), cancel hoti hai. Abhi sirf draft cancel hoti hai;
-// confirmed bill ka cancel (stock wapas) Step 3 mein aayega.
-export const cancelBill = asyncHandler(async (req, res) => {
-  const bill = await Bill.findOneAndUpdate(
-    { _id: req.params.id, status: 'draft' }, // atomic: sirf draft ko cancel karo
-    { status: 'cancelled', cancelledAt: new Date(), cancelReason: req.body.reason },
-    { new: true }
-  );
+// Draft -> confirmed, stock minus, optional pehli payment
+export const confirm = asyncHandler(async (req, res) => {
+  const { bill, stock, paymentError, passports, passportError } = await confirmBill(req.params.id, req.user, req.body.payment);
+  res.json({
+    success: true,
+    data: bill,
+    stock,
+    passports: passports.map(passportSummary), // bill par chhapne ke liye Plant IDs
+    ...(paymentError ? { paymentError } : {}),
+    ...(passportError ? { passportError } : {}),
+  });
+});
 
-  if (!bill) {
-    const existing = await Bill.findById(req.params.id).select('status');
-    if (!existing) throw ApiError.notFound('Bill not found');
-    throw ApiError.conflict(`Only draft bills can be cancelled for now (this one is ${existing.status})`);
-  }
+export const addBillPayment = asyncHandler(async (req, res) => {
+  const bill = await addPayment(req.params.id, req.body, req.user);
+  res.status(201).json({ success: true, data: bill });
+});
+
+export const convert = asyncHandler(async (req, res) => {
+  const { bill, quotation, lines } = await convertQuotation(req.params.id, req.user);
+  res.status(201).json({
+    success: true,
+    data: bill,
+    quotation: { _id: quotation._id, number: quotation.number, status: quotation.status },
+    warnings: await stockWarnings(lines),
+  });
+});
+
+export const cancel = asyncHandler(async (req, res) => {
+  const bill = await cancelBillFlow(req.params.id, req.body.reason, req.user);
   res.json({ success: true, message: 'Bill cancelled', data: bill });
 });
