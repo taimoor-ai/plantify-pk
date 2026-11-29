@@ -109,6 +109,12 @@ export function installFake(models) {
       arr.push({ ...clone(v), _id: newId() });
       setPath(doc, k, arr);
     }
+    for (const [k, v] of Object.entries(u.$addToSet || {})) {
+      const arr = getOne(doc, k) || [];
+      if (!arr.some((x) => norm(x) === norm(v))) arr.push(clone(v));
+      setPath(doc, k, arr);
+    }
+    for (const [k, v] of Object.entries(u.$pull || {})) setPath(doc, k, (getOne(doc, k) || []).filter((x) => !(v && typeof v === 'object' && !isOid(v) ? match(x, v) : norm(x) === norm(v))));
   };
 
   const checkUnique = (M, plain, selfId) => {
@@ -230,7 +236,7 @@ export function installFake(models) {
       fail(M, 'updateOne');
       const p = [...col(M).values()].find((d) => match(d, f));
       if (p) { const next = clone(p); applyUpdate(next, u, false); col(M).set(String(next._id), next); return { matchedCount: 1, modifiedCount: 1 }; }
-      if (o.upsert) { const base = {}; applyUpdate(base, u, true); insert(M, new M(base)); return { upsertedCount: 1 }; }
+      if (o.upsert) { const base = {}; for (const [k, v] of Object.entries(f)) if (!k.startsWith('$') && !(v && typeof v === 'object' && !isOid(v))) setPath(base, k, v); applyUpdate(base, u, true); insert(M, new M(base)); return { upsertedCount: 1 }; }
       return { matchedCount: 0, modifiedCount: 0 };
     };
     M.updateMany = async (f, u) => {

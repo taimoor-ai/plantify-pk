@@ -1208,3 +1208,117 @@ Run `npm test` first: it exercises all of the below against an in-memory databas
 | 12.13 | Staff token on `GET /employees` | 403 |
 
 New `.env` variables: `CLIENT_URL`, `PUBLIC_BILL_URL`, `TRUST_PROXY`, `REQUIRE_EMAIL_VERIFICATION`, `MAX_LOGIN_ATTEMPTS`, `LOCKOUT_MINUTES`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` (see `.env.example`).
+
+
+## 17. Update 3: supplier ledger, orders and delivery, FAQs, branches + live map, carriage
+
+Run `npm test` (160 + 86 checks, in-memory database). Money fields are PKR.
+
+### 17.1 Supplier ledger (admin only)
+
+Balance = `openingBalance` + purchases - payments (cancelled ones excluded). A positive balance means **we owe the supplier**.
+
+| Endpoint | Notes |
+|---|---|
+| `POST /suppliers` | `{ name, openingBalance?, phone?, email?, city?, category?, ... }`; code `SUP-0001` |
+| `GET /suppliers?q=&includeInactive=` / `GET /suppliers/:id` | Detail includes `account: { openingBalance, purchased, paid, balance }` |
+| `PATCH` or `PUT /suppliers/:id`, `DELETE /suppliers/:id` | DELETE deactivates (history is kept) |
+| `GET /suppliers/:id/statement?from=&to=` | Rows with running balance, `openingBalance` for the period, `closingBalance`, `currentBalance` |
+| `POST /purchases` | `{ supplier, date?, invoiceNumber?, discount?, items: [{ plant? , name?, quantity, unitCost, section?, addToStock? }] }`; number `PUR-2026-0001` |
+| `GET /purchases?supplier=&status=&from=&to=`, `GET /purchases/:id` | |
+| `POST /purchases/:id/cancel` `{ reason? }` | Takes the added stock back out. **409** (nothing changes) if that stock has already been sold or moved |
+| `POST /supplier-payments` | `{ supplier, amount, date?, method?, reference?, note? }`; response has the new `balance`, and an `overpaid` warning if it went below zero |
+| `GET /supplier-payments`, `POST /supplier-payments/:id/cancel` | |
+
+**Slip (invoice) entry.** `date` is the date printed on the slip and `invoiceNumber` its number (unique per supplier; entering it twice gives 409, a cancelled one can be re-entered). Two ways to record a slip:
+- by total only: `{ supplier, invoiceNumber, date, total }`, no items;
+- with items: the ledger uses the sum of the items. If you also send the slip's printed `total` and it differs, the response has a `total_mismatch` warning (a page may be missing).
+
+**Deductions** take money off a slip (short supply, damaged lot, later discount). Each has amount, date and a description:
+- `POST /purchases/:id/deductions` `{ amount, date?, description }`: 409 if more than what is left on the slip.
+- `DELETE /purchases/:id/deductions/:deductionId`: puts the amount back.
+- `GET /purchases/:id` returns `net` (total - deducted), `paid`, `remaining` and the linked payments.
+- A payment can name its slip: `POST /supplier-payments` `{ supplier, purchase?, amount, date, method, note }` (the note is the description, e.g. who received it). The statement shows deductions as their own rows, and the supplier `account` has `deducted`.
+
+Stock-in: a line with **both `plant` and `section`** adds its quantity to that inventory row. A line with a plant but no section, a free-text line (`name` only), or `addToStock: false` records the cost only.
+
+### 17.2 Orders and delivery
+
+Life cycle: `placed` -> `confirmed` -> `packed` -> `dispatched` -> `delivered`; side exits `cancelled` (placed, confirmed, packed) and `returned` (dispatched, delivered). Every change is atomic (compare-and-swap) and written to `history`.
+
+- **Confirm** creates and confirms a **Bill** (stock deducted, Plant Passports issued, one bill QR). The customer sees the QR link in `GET /orders/mine/:id` -> `share.url`.
+- **Cancel / return** cancels the bill and puts the stock back to the exact sections it came from.
+- **Cash on delivery:** `deliver` records the remaining balance as a cash payment on the bill (`collectedAmount` can be lower). If recording fails the order is still delivered and the response has `paymentError`; record it with `POST /orders/:id/payments`.
+- Pickup orders (`fulfilment: "pickup"`, branch required) go `packed` -> `delivered` without dispatch.
+
+Customer (any logged-in account):
+
+| Endpoint | Notes |
+|---|---|
+| `POST /orders` | `{ items: [{ plant, quantity }], phone, address: { line, city, landmark? }, fulfilment?, branch?, paymentMethod?, notes? }`. Only active, sellable, in-stock plants; prices are read on the server. 30/hour/IP |
+| `GET /orders/mine?status=` / `GET /orders/mine/:id` | Someone else's order gives 404 |
+| `POST /orders/mine/:id/cancel` `{ reason? }` | Only while `placed` or `confirmed` |
+
+Staff (admin, staff):
+
+| Endpoint | Body |
+|---|---|
+| `GET /orders?status=&branch=&fulfilment=&q=&from=&to=`, `GET /orders/:id` | `q` matches number, phone or name |
+| `POST /orders/:id/confirm` | `{ deliveryCharge?, branch? }`; response `{ data, bill: { number, total, share }, warnings }` |
+| `POST /orders/:id/pack` | |
+| `POST /orders/:id/dispatch` | `{ method: "courier", courier, trackingNumber? }` or `{ method: "rider", riderName, riderPhone?, expectedAt? }` |
+| `POST /orders/:id/deliver` | `{ receivedBy?, collectedAmount? }` |
+| `POST /orders/:id/cancel`, `/return` | `{ reason? }` |
+| `POST /orders/:id/payments` | `{ amount, method, reference? }` (online payment received, etc.) |
+
+### 17.3 FAQs
+
+| Endpoint | Access |
+|---|---|
+| `GET /faqs?category=&q=` | public, published only, sorted by `sortOrder` |
+| `GET /faqs/manage` | staff, includes unpublished |
+| `POST /faqs`, `PATCH` or `PUT /faqs/:id`, `DELETE /faqs/:id` | staff |
+
+Body: `{ question, answer, urduQuestion?, urduAnswer?, category?, sortOrder?, isPublished? }`. Categories: `ordering`, `delivery`, `payment`, `plant_care`, `returns`, `account`, `other`.
+
+### 17.4 Branches and the live map
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `GET /branches?city=&province=&q=` | public | Active branches |
+| `GET /branches/map` | public | **GeoJSON** FeatureCollection (`[lng, lat]`), each feature has `isOpenNow`; cached 15 s |
+| `GET /branches/nearest?lat=&lng=&limit=` | public | With `distanceKm` |
+| `GET /branches/:id` | public | |
+| `POST /branches`, `PATCH` or `PUT /branches/:id`, `DELETE /branches/:id` | admin | DELETE deactivates. `code` is unique (upper-cased); `location` must be inside Pakistan; setting `isMain` demotes the previous main branch |
+
+Fields: `name, code, address, city, province, phone, email, manager (Employee id), location { lat, lng }, openTime / closeTime (HH:MM), weeklyOff [0-6, 0 = Sunday], services, images, notes`. Employees and sections accept an optional `branch`.
+
+**Live map page:** open `http://localhost:5000/map`. It uses Leaflet + OpenStreetMap, re-reads `/api/branches/map` every 30 s (green = open now, red = closed) and has a "Nearest to me" button. For the website or the Flutter app use the same GeoJSON endpoint (`flutter_map` / `google_maps_flutter` markers). Opening hours cannot cross midnight.
+
+### 17.5 Carriage (plant transport)
+
+Vehicles and carriages are staff-only. A carriage is one trip carrying several packed orders.
+
+| Endpoint | Notes |
+|---|---|
+| `POST /vehicles` `{ name, plate, type?, ownership?, capacityPlants?, driverName?, driverPhone?, branch? }`, `GET /vehicles`, `PATCH` or `PUT /vehicles/:id`, `DELETE /vehicles/:id` | Plate is unique. DELETE deactivates; 409 while the vehicle has an open carriage |
+| `POST /carriages` `{ vehicle, fromBranch?, destination?, plannedFor?, driverName?, freightCost?, fuelCost?, otherCost?, distanceKm?, notes? }` | Number `CAR-2026-0001`; driver defaults from the vehicle |
+| `GET /carriages?status=&vehicle=&plannedFor=`, `GET /carriages/:id` | Detail has `manifest` (plants per name), `totalPlants`, `damagedPlants`, `totalCost` |
+| `PATCH /carriages/:id` | Costs, driver, destination, notes |
+| `POST /carriages/:id/orders` `{ orderId }`, `DELETE /carriages/:id/orders/:orderId` | Only **packed delivery** orders, one carriage per order; removal only before departure |
+| `POST /carriages/:id/load`, `/depart`, `/complete`, `/cancel` | `planned` -> `loaded` -> `in_transit` -> `completed`. **depart** turns the attached orders into `dispatched` (method `own_vehicle`). **complete** is refused (409) while any order is still undelivered |
+| `POST /carriages/:id/damage` `{ plantName, quantity, reason?, order? }` | After departure |
+
+### 17.6 Test flows (Postman)
+
+| # | Request | Expected |
+|---|---|---|
+| 17.1 | Admin: `POST /suppliers` (opening 1000), `POST /purchases` (10 x 200 for a plant + section), `POST /supplier-payments` 1500 | Stock +10; balance 1000 + 2000 - 1500 = 1500 |
+| 17.2 | `GET /suppliers/:id/statement` | Rows with running balance |
+| 17.3 | Sell part of that stock, then `POST /purchases/:id/cancel` | 409, stock unchanged |
+| 17.4 | Customer: `POST /orders` (2 plants), then confirm as staff with `deliveryCharge: 200` | Bill + `share.url`; stock down |
+| 17.5 | `pack` -> `dispatch` (courier) -> `deliver` | `delivered`; COD payment on the bill; passports visible through the QR |
+| 17.6 | `POST /orders/:id/return` | Stock back, bill cancelled |
+| 17.7 | `POST /vehicles`, `POST /carriages`, add 2 packed orders, `load`, `depart`, `deliver` both, `complete` | Orders `dispatched` on depart; complete only works after delivery |
+| 17.8 | Admin: `POST /branches` (lat 33.6, lng 73.05); open `/map` | Marker on the map; `GET /branches/nearest?lat=33.7&lng=73.1` lists it first |
+| 17.9 | Staff `POST /suppliers` | 403 |

@@ -65,8 +65,9 @@ After seeding, sign in with `admin@plantify.pk` / `Admin@12345` (configurable th
 src/
   config/        environment validation, database connection
   models/        User, Plant, Condition, Section, Inventory, Customer, Counter, Bill, Passport, Review,
-                 Employee, Advance, Adjustment, Attendance, Payroll
-  services/      availability, billing, numbering, stock, billFlow, passports
+                 Employee, Advance, Adjustment, Attendance, Payroll, Branch, Faq, Supplier, Purchase,
+                 SupplierPayment, Order, Vehicle, Carriage
+  services/      availability, billing, numbering, stock, billFlow, passports, orderFlow, payroll, mailer
   controllers/   request handlers
   routes/        route definitions + Zod validation
   middleware/    auth (JWT + roles), validate, error handler
@@ -74,6 +75,7 @@ src/
   scripts/       seed.js, seedData.js, checkLabels.js
   app.js         Express app
   server.js      entry point
+public/        map.html + map.js (live branch map, served at /map)
 docs/
   API.md         full API reference and testing guide
 ```
@@ -133,6 +135,14 @@ Auth header: `Authorization: Bearer <token>`
 | PATCH | `/api/inventory/:id` | admin, staff |
 | PATCH | `/api/inventory/:id/adjust` body `{ "delta": -3 }` | admin, staff |
 | DELETE | `/api/inventory/:id` | admin |
+| POST / GET | `/api/orders`, `/api/orders/mine`, `/api/orders/mine/:id`, `/api/orders/mine/:id/cancel` | customer |
+| GET / POST | `/api/orders`, `/api/orders/:id/{confirm,pack,dispatch,deliver,cancel,return,payments}` | admin, staff |
+| GET | `/api/faqs`, `/api/branches`, `/api/branches/map` (GeoJSON), `/api/branches/nearest`, page `/map` | public |
+| POST / PATCH / DELETE | `/api/faqs`, `/api/branches` | staff (FAQs), admin (branches) |
+| * | `/api/suppliers`, `/api/purchases`, `/api/supplier-payments` (supplier ledger) | admin |
+| * | `/api/vehicles`, `/api/carriages` (plant transport) | admin, staff |
+
+Full details for these (and everything else) are in `docs/API.md` (sections 16 and 17).
 
 Response envelope: `{ "success": true, "data": ..., "meta"?: ... }`. Errors: `{ "success": false, "message": "...", "details"?: ... }`.
 

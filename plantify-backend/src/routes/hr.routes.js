@@ -43,6 +43,7 @@ const employeeBody = z.object({
   salary: z.number().min(0).max(100_000_000),
   workingDaysPerMonth: z.number().int().min(20).max(31).optional(),
   user: objectId.optional(),
+  branch: objectId.optional(),
   notes: z.string().trim().max(1000).optional(),
 });
 const employeeUpdate = employeeBody
@@ -58,6 +59,7 @@ const employeeList = z.object({
   q: z.string().trim().max(60).optional(),
   status: z.enum(EMPLOYEE_STATUSES).optional(),
   department: z.string().trim().max(80).optional(),
+  branch: objectId.optional(),
   ...page,
 });
 const terminateBody = z

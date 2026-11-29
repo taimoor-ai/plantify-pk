@@ -8,6 +8,8 @@ import routes from './routes/index.js';
 import { notFound, errorHandler } from './middleware/error.js';
 import sanitize from './middleware/sanitize.js';
 import ApiError from './utils/ApiError.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const app = express();
 
@@ -40,6 +42,17 @@ app.use(
     message: { success: false, message: 'Too many requests, please slow down' },
   })
 );
+
+// Live branch map (static page). Only this page may load Leaflet and OpenStreetMap tiles.
+const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+app.get('/map', (_req, res) => {
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self'"
+  );
+  res.sendFile(path.join(publicDir, 'map.html'));
+});
+app.get('/map/app.js', (_req, res) => res.sendFile(path.join(publicDir, 'map.js')));
 
 app.use('/api', routes);
 

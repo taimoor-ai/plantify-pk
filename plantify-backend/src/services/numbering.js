@@ -23,3 +23,10 @@ export async function nextBillNumber(type) {
   );
   return formatNumber(prefix, year, counter.seq);
 }
+
+// Generic yearly number for any prefix: ORD-2026-0001, PUR-2026-0001 ... (atomic counter per prefix and year)
+export async function nextNumber(prefix) {
+  const year = currentYear();
+  const counter = await Counter.findOneAndUpdate({ _id: `${prefix}-${year}` }, { $inc: { seq: 1 } }, { upsert: true, new: true });
+  return formatNumber(prefix, year, counter.seq);
+}

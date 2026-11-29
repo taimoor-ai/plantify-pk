@@ -13,7 +13,7 @@
     "seed": "node src/scripts/seed.js",
     "seed:reset": "node src/scripts/seed.js --reset",
     "check-labels": "node src/scripts/checkLabels.js",
-    "test": "node tests/features.test.mjs"
+    "test": "node tests/features.test.mjs && node tests/orders.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

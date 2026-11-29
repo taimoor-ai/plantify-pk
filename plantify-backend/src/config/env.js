@@ -20,6 +20,9 @@ const schema = z.object({
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
   // The single QR printed on a bill encodes <PUBLIC_BILL_URL><shareCode> and opens every plant of that bill
   PUBLIC_BILL_URL: z.string().url().default('http://localhost:5173/b/'),
+  // Online orders: flat delivery charge, free above this subtotal (0 disables free delivery)
+  DELIVERY_CHARGE: z.coerce.number().min(0).default(250),
+  FREE_DELIVERY_ABOVE: z.coerce.number().min(0).default(5000),
   // Number of reverse proxies in front of the API (needed for correct client IPs / rate limiting)
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   // When true, customers must verify their e-mail before they can log in

@@ -40,10 +40,11 @@ export const createEmployee = asyncHandler(async (req, res) => {
 
 export const listEmployees = asyncHandler(async (req, res) => {
   const pg = getPagination(req.query);
-  const { q, status, department } = req.query;
+  const { q, status, department, branch } = req.query;
   const filter = {};
   if (status) filter.status = status;
   if (department) filter.department = department;
+  if (branch) filter.branch = branch;
   if (q) {
     const text = new RegExp(escapeRegex(q), 'i');
     filter.$or = [{ name: text }, { employeeId: text }, { phone: text }, { designation: text }];

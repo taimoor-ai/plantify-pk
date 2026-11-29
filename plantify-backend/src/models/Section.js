@@ -10,6 +10,7 @@ const sectionSchema = new mongoose.Schema(
       durationMinutes: { type: Number, min: 1, default: 10 },
       skipIfRain: { type: Boolean, default: true },
     },
+    branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch' }, // which branch this section belongs to
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

@@ -44,6 +44,8 @@ const employeeSchema = new mongoose.Schema(
     workingDaysPerMonth: { type: Number, min: 20, max: 31, default: 30 }, // per-day rate = salary / this
     salaryHistory: { type: [salaryChangeSchema], default: [] },
 
+    branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', index: true },
+    branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', index: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     notes: { type: String, trim: true, maxlength: 1000 },
   },

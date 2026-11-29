@@ -17,6 +17,7 @@ const idParam = z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id
 const sectionBody = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500).optional(),
+  branch: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id').optional(),
   watering: z
     .object({
       moistureThreshold: z.number().min(0).max(100).optional(),
