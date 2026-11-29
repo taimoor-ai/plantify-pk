@@ -4,41 +4,51 @@ import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 
+export const JWT_ALGORITHM = 'HS256';
+
 function extractToken(req) {
   const header = req.headers.authorization;
   if (header && header.startsWith('Bearer ')) return header.slice(7);
   return null;
 }
 
-// Login zaroori
+// Password version carried inside the JWT: the time of the last password change (0 = never changed).
+// A token is valid only while its version equals the user's current one, so changing/resetting the
+// password instantly invalidates every older token (second-resolution `iat` could not do that reliably).
+export const passwordVersion = (user) => (user.passwordChangedAt ? user.passwordChangedAt.getTime() : 0);
+
+// Resolves a token to an active user, or null.
+async function resolveUser(token) {
+  let payload;
+  try {
+    payload = jwt.verify(token, env.JWT_SECRET, { algorithms: [JWT_ALGORITHM] });
+  } catch {
+    return null;
+  }
+  const user = await User.findById(payload.sub);
+  if (!user || !user.isActive) return null;
+  if ((payload.pv ?? 0) !== passwordVersion(user)) return null;
+  return user;
+}
+
+// Login required
 export const protect = asyncHandler(async (req, _res, next) => {
   const token = extractToken(req);
   if (!token) throw ApiError.unauthorized('Login required');
 
-  let payload;
-  try {
-    payload = jwt.verify(token, env.JWT_SECRET);
-  } catch {
-    throw ApiError.unauthorized('Invalid or expired token');
-  }
-
-  const user = await User.findById(payload.sub);
-  if (!user || !user.isActive) throw ApiError.unauthorized('User no longer exists or is disabled');
+  const user = await resolveUser(token);
+  if (!user) throw ApiError.unauthorized('Invalid or expired token');
 
   req.user = user;
   next();
 });
 
-// Login ho to user attach karo, warna guest ki tarah aage chalo
+// Attaches the user when logged in; otherwise continues as a guest
 export const optionalAuth = asyncHandler(async (req, _res, next) => {
   const token = extractToken(req);
-  if (!token) return next();
-  try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
-    const user = await User.findById(payload.sub);
-    if (user && user.isActive) req.user = user;
-  } catch {
-    // invalid token ko guest samajh lo
+  if (token) {
+    const user = await resolveUser(token);
+    if (user) req.user = user;
   }
   next();
 });

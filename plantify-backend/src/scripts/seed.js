@@ -20,6 +20,10 @@ async function seed() {
     console.log('Reset: sections, plants, conditions, inventory cleared.');
   }
 
+  if (env.isProd && env.SEED_ADMIN_PASSWORD === 'Admin@12345') {
+    throw new Error('Refusing to seed the default admin password in production. Set SEED_ADMIN_PASSWORD.');
+  }
+
   // Admin
   let admin = await User.findOne({ email: env.SEED_ADMIN_EMAIL });
   if (!admin) {
@@ -28,6 +32,7 @@ async function seed() {
       email: env.SEED_ADMIN_EMAIL,
       password: env.SEED_ADMIN_PASSWORD,
       role: ROLES.ADMIN,
+      emailVerified: true,
     });
     console.log(`Admin created: ${admin.email}`);
   } else {

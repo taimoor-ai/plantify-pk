@@ -13,7 +13,7 @@ import {
   convert,
   cancel,
 } from '../controllers/bill.controller.js';
-import { listBillPassports, issueBillPassports } from '../controllers/passport.controller.js';
+import { listBillPassports, issueBillPassports, getBillShare, getBillQrPng } from '../controllers/passport.controller.js';
 import { BILL_TYPES, BILL_STATUSES, DISCOUNT_TYPES, PAYMENT_METHODS } from '../models/Bill.js';
 
 const router = Router();
@@ -103,6 +103,8 @@ router.post('/:id/confirm', validate({ params: idParam, body: confirmBody }), co
 router.post('/:id/payments', validate({ params: idParam, body: paymentBody }), addBillPayment);
 router.post('/:id/convert', validate({ params: idParam }), convert);
 router.get('/:id/passports', validate({ params: idParam, query: qrQuery }), listBillPassports);
+router.get('/:id/share', validate({ params: idParam }), getBillShare);
+router.get('/:id/qr', validate({ params: idParam }), getBillQrPng);
 router.post('/:id/passports', validate({ params: idParam, query: qrQuery }), issueBillPassports);
 router.post('/:id/cancel', validate({ params: idParam, body: cancelBody }), cancel);
 

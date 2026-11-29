@@ -1,9 +1,10 @@
 import QRCode from 'qrcode';
 import env from '../config/env.js';
 import Passport from '../models/Passport.js';
-import { generatePassportCode } from '../utils/passportCode.js';
+import Bill from '../models/Bill.js';
+import { generatePassportCode, generateShareCode } from '../utils/passportCode.js';
 
-// QR is link ko encode karta hai (website/app ka public page)
+// A passport QR encodes this link (public page of the website/app)
 export function passportUrl(code) {
   const base = env.PUBLIC_PASSPORT_URL;
   return base.endsWith('/') ? `${base}${code}` : `${base}/${code}`;
@@ -81,3 +82,35 @@ export async function issuePassportsForBill(bill) {
 export async function voidPassportsForBill(billId) {
   await Passport.updateMany({ bill: billId, status: 'active' }, { $set: { status: 'void', voidedAt: new Date() } });
 }
+
+// ---------------------------------------------------------------- bill-level QR
+// ONE QR per bill: it encodes <PUBLIC_BILL_URL><shareCode> and opens the passports of every plant on the bill.
+
+export function billShareUrl(shareCode) {
+  const base = env.PUBLIC_BILL_URL;
+  return base.endsWith('/') ? `${base}${shareCode}` : `${base}/${shareCode}`;
+}
+
+export const billQrDataUrl = (shareCode) => QRCode.toDataURL(billShareUrl(shareCode), { margin: 1, width: 300, errorCorrectionLevel: 'M' });
+export const billQrPngBuffer = (shareCode) => QRCode.toBuffer(billShareUrl(shareCode), { margin: 1, width: 600, errorCorrectionLevel: 'M' });
+
+// Bills created before this feature have no share code: give them one (atomic, only if still missing).
+export async function ensureShareCode(bill) {
+  if (bill.shareCode) return bill.shareCode;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const updated = await Bill.findOneAndUpdate(
+        { _id: bill._id, shareCode: { $exists: false } },
+        { $set: { shareCode: generateShareCode() } },
+        { new: true }
+      );
+      const code = updated?.shareCode || (await Bill.findById(bill._id).select('shareCode'))?.shareCode;
+      if (code) return code;
+    } catch (err) {
+      if (err?.code !== 11000) throw err; // collision (practically impossible): try another code
+    }
+  }
+  throw new Error('Could not generate a share code, please retry');
+}
+
+export const billShareSummary = (bill) => ({ code: bill.shareCode, url: billShareUrl(bill.shareCode) });

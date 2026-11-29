@@ -5,7 +5,8 @@ import { getPagination, pageMeta } from '../utils/pagination.js';
 import { nextBillNumber } from '../services/numbering.js';
 import { buildItems, computeTotals, assertCustomerUsable, stockWarnings } from '../services/billing.js';
 import { confirmBill, addPayment, convertQuotation, cancelBill as cancelBillFlow } from '../services/billFlow.js';
-import { passportSummary } from '../services/passports.js';
+import { generateShareCode } from '../utils/passportCode.js';
+import { passportSummary, ensureShareCode, billShareSummary } from '../services/passports.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -26,6 +27,7 @@ export const createBill = asyncHandler(async (req, res) => {
   const bill = await Bill.create({
     number,
     type,
+    shareCode: generateShareCode(),
     customer: customer || undefined,
     items: lines,
     itemCount: lines.length,
@@ -123,11 +125,13 @@ export const updateBill = asyncHandler(async (req, res) => {
 // Draft -> confirmed, stock minus, optional pehli payment
 export const confirm = asyncHandler(async (req, res) => {
   const { bill, stock, paymentError, passports, passportError } = await confirmBill(req.params.id, req.user, req.body.payment);
+  bill.shareCode = await ensureShareCode(bill);
   res.json({
     success: true,
     data: bill,
     stock,
-    passports: passports.map(passportSummary), // bill par chhapne ke liye Plant IDs
+    share: billShareSummary(bill), // the ONE QR to print on the bill (open it with GET /bills/:id/qr)
+    passports: passports.map(passportSummary), // individual Plant IDs (optional plant tags)
     ...(paymentError ? { paymentError } : {}),
     ...(passportError ? { passportError } : {}),
   });

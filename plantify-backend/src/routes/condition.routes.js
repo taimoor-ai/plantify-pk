@@ -49,7 +49,11 @@ router.get('/:id', optionalAuth, validate({ params: idParam }), getCondition);
 
 router.use(protect, authorize('admin', 'staff'));
 router.post('/', validate({ body: conditionBody }), createCondition);
-router.patch('/:id', validate({ params: idParam, body: conditionBody.partial() }), updateCondition);
+const nonEmpty = (o) => Object.keys(o).length > 0;
+const conditionUpdate = conditionBody.partial().refine(nonEmpty, { message: 'Send at least one field to update' });
+// PATCH and PUT are equivalent: both update only the fields that are sent
+router.patch('/:id', validate({ params: idParam, body: conditionUpdate }), updateCondition);
+router.put('/:id', validate({ params: idParam, body: conditionUpdate }), updateCondition);
 router.delete('/:id', authorize('admin'), validate({ params: idParam }), deleteCondition);
 
 export default router;

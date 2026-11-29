@@ -20,3 +20,17 @@ export function normalizePassportCode(value) {
   const m = /^PP([A-Z0-9]{8})$/.exec(compact);
   return m ? `PP-${m[1].slice(0, 4)}-${m[1].slice(4)}` : value.trim().toUpperCase();
 }
+
+// ---------------------------------------------------------------- bill share code
+// One secret code per bill. The single QR printed on the bill encodes it and opens every plant of that
+// bill. 10 characters from a 31-letter alphabet (~8e14 combinations): unguessable, unlike the
+// sequential bill number, so it can safely act as the "key" to the customer's page.
+export const SHARE_CODE_REGEX = /^[2-9A-HJKMNP-Z]{10}$/;
+
+export function generateShareCode() {
+  return Array.from({ length: 10 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
+}
+
+// "7k4m-9qxe-2p" -> "7K4M9QXE2P"
+export const normalizeShareCode = (value) =>
+  typeof value === 'string' ? value.toUpperCase().replace(/[\s_-]/g, '') : value;

@@ -28,6 +28,12 @@ export function errorHandler(err, _req, res, _next) {
     status = 409;
     const field = Object.keys(err.keyValue || {})[0] || 'field';
     message = `Duplicate value for ${field}`;
+  } else if (err.type === 'entity.parse.failed') {
+    status = 400;
+    message = 'Invalid JSON body';
+  } else if (err.type === 'entity.too.large') {
+    status = 413;
+    message = 'Request body too large';
   } else if (!err.isOperational) {
     // Unexpected bug: production mein internals leak mat karo
     console.error(err);

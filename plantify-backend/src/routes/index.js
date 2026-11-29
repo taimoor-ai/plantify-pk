@@ -8,6 +8,8 @@ import detectionRoutes from './detection.routes.js';
 import customerRoutes from './customer.routes.js';
 import billRoutes from './bill.routes.js';
 import passportRoutes from './passport.routes.js';
+import reviewRoutes from './review.routes.js';
+import { employeeRouter, advanceRouter, adjustmentRouter, attendanceRouter, payrollRouter } from './hr.routes.js';
 
 const router = Router();
 
@@ -24,7 +26,12 @@ router.use('/detections', detectionRoutes);
 router.use('/customers', customerRoutes);
 router.use('/bills', billRoutes);
 router.use('/passports', passportRoutes);
+router.use('/reviews', reviewRoutes);
+router.use('/employees', employeeRouter);
+router.use('/advances', advanceRouter);
+router.use('/adjustments', adjustmentRouter);
+router.use('/attendance', attendanceRouter);
+router.use('/payroll', payrollRouter);
 
-// Aage yahan naye modules judein: orders, bills, passports, suppliers, campaigns ...
 
 export default router;

@@ -75,3 +75,33 @@ export const deleteInventory = asyncHandler(async (req, res) => {
   if (!item) throw ApiError.notFound('Inventory record not found');
   res.json({ success: true, message: 'Inventory record deleted' });
 });
+
+// Moves stock between two sections of the same plant.
+// Step 1 takes from the source with a conditional atomic decrement (never below zero),
+// step 2 adds to the destination (upsert). If step 2 fails, step 1 is undone.
+export const transferInventory = asyncHandler(async (req, res) => {
+  const { plant, fromSection, toSection, quantity } = req.body;
+
+  const [plantOk, toOk] = await Promise.all([Plant.exists({ _id: plant }), Section.exists({ _id: toSection })]);
+  if (!plantOk) throw ApiError.badRequest('Plant does not exist');
+  if (!toOk) throw ApiError.badRequest('Destination section does not exist');
+
+  const source = await Inventory.findOneAndUpdate(
+    { plant, section: fromSection, quantity: { $gte: quantity } },
+    { $inc: { quantity: -quantity } },
+    { new: true }
+  );
+  if (!source) throw ApiError.badRequest('Not enough stock in the source section');
+
+  try {
+    const destination = await Inventory.findOneAndUpdate(
+      { plant, section: toSection },
+      { $inc: { quantity } },
+      { new: true, upsert: true, runValidators: true }
+    );
+    res.json({ success: true, data: { from: source, to: destination } });
+  } catch (err) {
+    await Inventory.updateOne({ _id: source._id }, { $inc: { quantity } }).catch(() => {});
+    throw err;
+  }
+});

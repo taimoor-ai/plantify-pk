@@ -1,11 +1,22 @@
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 import env from '../config/env.js';
 import User, { ROLES } from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
+import { createToken, hashToken } from '../utils/tokens.js';
+import { sendVerificationEmail, sendPasswordResetEmail } from '../services/mailer.js';
+import { JWT_ALGORITHM, passwordVersion } from '../middleware/auth.js';
+
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 30 * 60 * 1000;
+
+// Compared against when the e-mail is unknown, so response time does not reveal whether an account exists
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
 
 function signToken(user) {
-  return jwt.sign({ sub: user._id.toString(), role: user.role }, env.JWT_SECRET, {
+  return jwt.sign({ sub: user._id.toString(), role: user.role, pv: passwordVersion(user) }, env.JWT_SECRET, {
+    algorithm: JWT_ALGORITHM,
     expiresIn: env.JWT_EXPIRES_IN,
   });
 }
@@ -14,26 +25,71 @@ function authResponse(res, status, user) {
   res.status(status).json({ success: true, token: signToken(user), user });
 }
 
-// Public signup: hamesha customer banta hai (role body se kabhi nahi lete)
+// Stores a fresh verification token and e-mails it (fire-and-forget)
+async function issueVerification(user) {
+  const { token, hash } = createToken();
+  await User.updateOne(
+    { _id: user._id },
+    { $set: { emailVerifyTokenHash: hash, emailVerifyExpires: new Date(Date.now() + VERIFY_TTL_MS) } }
+  );
+  sendVerificationEmail(user, token); // not awaited on purpose
+}
+
+// Public signup: always creates a customer (the role is never taken from the body)
 export const register = asyncHandler(async (req, res) => {
   const { name, email, password, phone } = req.body;
   const exists = await User.findOne({ email });
   if (exists) throw ApiError.conflict('Email already registered');
 
-  const user = await User.create({ name, email, password, phone, role: ROLES.CUSTOMER });
+  const user = await User.create({ name, email, password, phone, role: ROLES.CUSTOMER, emailVerified: false });
+  await issueVerification(user);
+
+  if (env.REQUIRE_EMAIL_VERIFICATION) {
+    return res.status(201).json({
+      success: true,
+      message: 'Account created. Please check your e-mail and verify your address before logging in.',
+      user,
+    });
+  }
   authResponse(res, 201, user);
 });
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  const user = await User.findOne({ email }).select('+password');
+  const user = await User.findOne({ email }).select('+password +failedLogins +lockUntil');
 
-  // Same message dono cases mein taake email enumeration na ho
-  if (!user || !(await user.comparePassword(password))) {
-    throw ApiError.unauthorized('Invalid email or password');
+  const generic = () => ApiError.unauthorized('Invalid email or password');
+
+  if (!user) {
+    await bcrypt.compare(password, DUMMY_HASH); // constant-ish timing
+    throw generic();
   }
-  if (!user.isActive) throw ApiError.forbidden('Account is disabled');
 
+  // Locked accounts get the same generic error, so a lock is not an account-existence oracle
+  if (user.lockUntil && user.lockUntil > new Date()) {
+    await bcrypt.compare(password, DUMMY_HASH);
+    throw generic();
+  }
+
+  if (!(await user.comparePassword(password))) {
+    const failed = (user.failedLogins || 0) + 1;
+    const set = { failedLogins: failed };
+    if (failed >= env.MAX_LOGIN_ATTEMPTS) {
+      set.lockUntil = new Date(Date.now() + env.LOCKOUT_MINUTES * 60 * 1000);
+      set.failedLogins = 0;
+    }
+    await User.updateOne({ _id: user._id }, { $set: set });
+    throw generic();
+  }
+
+  if (!user.isActive) throw ApiError.forbidden('Account is disabled');
+  if (env.REQUIRE_EMAIL_VERIFICATION && !user.emailVerified && user.role === ROLES.CUSTOMER) {
+    throw ApiError.forbidden('Please verify your e-mail address first');
+  }
+
+  if (user.failedLogins || user.lockUntil) {
+    await User.updateOne({ _id: user._id }, { $set: { failedLogins: 0 }, $unset: { lockUntil: 1 } });
+  }
   authResponse(res, 200, user);
 });
 
@@ -41,12 +97,79 @@ export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, user: req.user });
 });
 
-// Sirf admin staff/admin accounts bana sakta hai
+// Admin only: staff/admin accounts. These are trusted by the admin, so the e-mail counts as verified.
 export const createStaff = asyncHandler(async (req, res) => {
   const { name, email, password, phone, role } = req.body;
   const exists = await User.findOne({ email });
   if (exists) throw ApiError.conflict('Email already registered');
 
-  const user = await User.create({ name, email, password, phone, role });
+  const user = await User.create({ name, email, password, phone, role, emailVerified: true });
   res.status(201).json({ success: true, user });
+});
+
+// ------------------------------------------------------------------ e-mail verification
+
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const user = await User.findOneAndUpdate(
+    { emailVerifyTokenHash: hashToken(req.body.token), emailVerifyExpires: { $gt: new Date() } },
+    { $set: { emailVerified: true }, $unset: { emailVerifyTokenHash: 1, emailVerifyExpires: 1 } },
+    { new: true }
+  );
+  if (!user) throw ApiError.badRequest('This verification link is invalid or has expired');
+  res.json({ success: true, message: 'E-mail verified', user });
+});
+
+// Always answers the same way, whether or not the account exists or is already verified
+export const resendVerification = asyncHandler(async (req, res) => {
+  const user = await User.findOne({ email: req.body.email });
+  if (user && user.isActive && !user.emailVerified) await issueVerification(user);
+  res.json({ success: true, message: 'If that account exists and is not yet verified, a new link has been sent.' });
+});
+
+// ------------------------------------------------------------------ password reset
+
+// Always answers the same way (no account enumeration). Token: 32 random bytes, stored hashed, 30 min, single use.
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const user = await User.findOne({ email: req.body.email });
+  if (user && user.isActive) {
+    const { token, hash } = createToken();
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { passwordResetTokenHash: hash, passwordResetExpires: new Date(Date.now() + RESET_TTL_MS) } }
+    );
+    sendPasswordResetEmail(user, token); // not awaited on purpose
+  }
+  res.json({ success: true, message: 'If that e-mail is registered, a password reset link has been sent.' });
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { token, password } = req.body;
+  const user = await User.findOne({
+    passwordResetTokenHash: hashToken(token),
+    passwordResetExpires: { $gt: new Date() },
+  }).select('+passwordResetTokenHash +passwordResetExpires');
+  if (!user) throw ApiError.badRequest('This reset link is invalid or has expired');
+
+  user.password = password; // hashed by the pre-save hook; also bumps passwordChangedAt
+  user.passwordResetTokenHash = undefined;
+  user.passwordResetExpires = undefined;
+  user.failedLogins = 0;
+  user.lockUntil = undefined;
+  user.emailVerified = true; // they proved control of the mailbox
+  await user.save();
+
+  res.json({ success: true, message: 'Password updated. Please log in with your new password.' });
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const user = await User.findById(req.user._id).select('+password');
+  if (!(await user.comparePassword(currentPassword))) throw ApiError.badRequest('Current password is incorrect');
+  if (currentPassword === newPassword) throw ApiError.badRequest('New password must be different');
+
+  user.password = newPassword;
+  await user.save();
+  // Old tokens are now invalid; hand back a fresh one so this session keeps working
+  const fresh = await User.findById(user._id);
+  authResponse(res, 200, fresh);
 });

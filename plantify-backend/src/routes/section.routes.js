@@ -32,7 +32,10 @@ router.use(protect, authorize('admin', 'staff'));
 router.get('/', listSections);
 router.get('/:id', validate({ params: idParam }), getSection);
 router.post('/', validate({ body: sectionBody }), createSection);
-router.patch('/:id', validate({ params: idParam, body: sectionBody.partial() }), updateSection);
+const nonEmpty = (o) => Object.keys(o).length > 0;
+const sectionUpdate = sectionBody.partial().refine(nonEmpty, { message: 'Send at least one field to update' });
+router.patch('/:id', validate({ params: idParam, body: sectionUpdate }), updateSection);
+router.put('/:id', validate({ params: idParam, body: sectionUpdate }), updateSection);
 router.delete('/:id', authorize('admin'), validate({ params: idParam }), deleteSection);
 
 export default router;

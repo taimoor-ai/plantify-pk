@@ -1,86 +1,132 @@
-# Plantify Backend (Starter)
+# Plantify Backend
 
-Shared REST API for the **admin desktop app**, **website** and **mobile app**.
-Stack: Node.js + Express + MongoDB (Mongoose), JavaScript (ES modules).
+Shared REST API for the Plantify.pk **admin desktop app**, **website** and **mobile app**.
 
-## Setup
+**Stack:** Node.js (ES modules), Express, MongoDB (Mongoose), Zod, JWT.
+
+> Full API reference, Postman setup and test flows: [docs/API.md](docs/API.md)
+> Hinglish versions of the docs: [docs/hinglish](docs/hinglish)
+
+## Table of contents
+
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [Roles](#roles)
+- [Endpoints](#endpoints)
+- [Data model: Plant, Condition, Inventory](#data-model-plant-condition-inventory)
+- [ML labels and the detection flow](#ml-labels-and-the-detection-flow)
+- [Billing](#billing)
+- [Plant Passport](#plant-passport)
+- [Adding a new module](#adding-a-new-module)
+- [Roadmap](#roadmap)
+
+## Getting started
 
 ```bash
 npm install
-cp .env.example .env      # phir .env mein MONGODB_URI aur JWT_SECRET set karo
-npm run seed:reset        # admin user + sections, bimariyan, plants (labels ke saath), inventory
+cp .env.example .env      # then set MONGODB_URI and JWT_SECRET
+npm run seed:reset        # admin user, sections, conditions, plants (with ML labels), inventory
 npm run dev               # http://localhost:5000/api/health
 ```
 
-Seed ke baad login: `admin@plantify.pk` / `Admin@12345` (`.env` mein badal sakte ho). **Production mein password zaroor badlo.**
+After seeding, sign in with `admin@plantify.pk` / `Admin@12345` (configurable through `SEED_ADMIN_*` in `.env`). **Change this password in production.**
 
-> **Purana seed chala chuke ho?** Plant model badal gaya hai (`careInfo` ki jagah `care`, naye fields). Isliye ek baar `npm run seed:reset` chalao. Ye sections/plants/conditions/inventory saaf karke naye sire se banata hai (users ko nahi chhoota). Normal `npm run seed` safe hai aur dobara chalane par duplicate nahi banata.
+> **Upgrading from an older seed?** The Plant model changed (`care` replaces `careInfo`, plus new fields). Run `npm run seed:reset` once. It clears and recreates sections, plants, conditions and inventory (users are left untouched). The regular `npm run seed` is safe to re-run and does not create duplicates.
 
-## Folder structure
+### Scripts
+
+| Script | Purpose |
+|---|---|
+| `npm start` | Start the server |
+| `npm run dev` | Start with auto-reload (nodemon) |
+| `npm run seed` | Idempotent seed |
+| `npm run seed:reset` | Wipe catalog data and re-seed (users are kept) |
+| `npm test` | 160 end-to-end checks against an in-memory database (no MongoDB needed) |
+| `npm run check-labels -- labels.json` | Compare ML model class names with the database |
+
+### Environment variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `NODE_ENV` | `development` | Environment |
+| `PORT` | `5000` | Server port |
+| `MONGODB_URI` | required | MongoDB connection string |
+| `JWT_SECRET` | required, 32+ chars | Token signing secret |
+| `JWT_EXPIRES_IN` | `7d` | Token lifetime |
+| `CLIENT_ORIGINS` | `http://localhost:5173` | Comma-separated CORS origins |
+| `PUBLIC_PASSPORT_URL` | `http://localhost:5173/p/` | Base URL encoded in passport QR codes |
+| `PASSPORT_INDIVIDUAL_MAX` | `10` | Above this quantity a batch passport is issued |
+| `DETECTION_MIN_CONFIDENCE` | `0.6` | Minimum confidence for a detection to be accepted |
+| `SEED_ADMIN_*` | see `.env.example` | Seed admin credentials |
+
+## Project structure
 
 ```
 src/
-  config/        env validation, db connection
-  models/        User, Plant, Condition, Section, Inventory
-  services/      availability (stock status, alternatives)
+  config/        environment validation, database connection
+  models/        User, Plant, Condition, Section, Inventory, Customer, Counter, Bill, Passport, Review,
+                 Employee, Advance, Adjustment, Attendance, Payroll
+  services/      availability, billing, numbering, stock, billFlow, passports
   controllers/   request handlers
-  routes/        route definitions + zod validation
+  routes/        route definitions + Zod validation
   middleware/    auth (JWT + roles), validate, error handler
-  utils/         ApiError, asyncHandler, pagination
-  scripts/       seed.js
-  app.js         express app
+  utils/         ApiError, asyncHandler, pagination, labels, phone, passportCode
+  scripts/       seed.js, seedData.js, checkLabels.js
+  app.js         Express app
   server.js      entry point
+docs/
+  API.md         full API reference and testing guide
 ```
 
 ## Roles
 
-| Role     | Kya kar sakta hai                                      |
-|----------|--------------------------------------------------------|
-| admin    | sab kuch, staff accounts banana, delete                |
-| staff    | plants, sections, inventory create/update              |
-| customer | register/login, public plant catalog dekhna            |
+| Role | Permissions |
+|---|---|
+| `admin` | Everything, including staff accounts and deletions |
+| `staff` | Create/update plants, sections, inventory, customers, bills and passports |
+| `customer` | Register/login, browse the public catalog |
 
-Public `/auth/register` hamesha `customer` banata hai. Admin/staff sirf `POST /api/auth/staff` se (admin token chahiye).
+Public `POST /api/auth/register` always creates a `customer`. Admin and staff accounts are created only through `POST /api/auth/staff` (admin token required).
 
 ## Endpoints
 
 Auth header: `Authorization: Bearer <token>`
 
 | Method | Path | Access |
-|--------|------|--------|
+|---|---|---|
 | GET | `/api/health` | public |
 | POST | `/api/auth/register` | public |
 | POST | `/api/auth/login` | public |
-| GET | `/api/auth/me` | login |
+| GET | `/api/auth/me` | authenticated |
 | POST | `/api/auth/staff` | admin |
 | GET | `/api/plants?q=&category=&minPrice=&maxPrice=&page=&limit=` | public |
 | GET | `/api/plants/:id` | public |
 | POST / PATCH | `/api/plants`, `/api/plants/:id` | admin, staff |
 | DELETE | `/api/plants/:id` (soft delete) | admin |
-| GET | `/api/conditions?type=&q=` , `/api/conditions/:id` | public (active only) |
+| GET | `/api/conditions?type=&q=`, `/api/conditions/:id` | public (active only) |
 | POST / PATCH | `/api/conditions`, `/api/conditions/:id` | admin, staff |
-| DELETE | `/api/conditions/:id` (agar kisi plant mein use ho raha ho to 409) | admin |
-| **POST** | **`/api/detections/resolve`** body `{ "label": "...", "confidence": 0.92 }` | public |
-| GET | `/api/customers?q=&type=&includeInactive=` (naam/phone/company search) | admin, staff |
+| DELETE | `/api/conditions/:id` (409 if used by a plant) | admin |
+| POST | `/api/detections/resolve` body `{ "label", "confidence" }` | public |
+| GET | `/api/customers?q=&type=&includeInactive=` | admin, staff |
 | POST / PATCH | `/api/customers`, `/api/customers/:id` | admin, staff |
 | DELETE | `/api/customers/:id` (soft delete) | admin |
-| POST | `/api/bills` (bill ya quotation, draft banti hai) | admin, staff |
+| POST | `/api/bills` (bill or quotation, created as draft) | admin, staff |
 | GET | `/api/bills?type=&status=&customer=&q=&from=&to=` | admin, staff |
 | GET | `/api/bills/:id`, `/api/bills/number/PL-2026-0007` | admin, staff |
-| PATCH | `/api/bills/:id` (sirf draft) | admin, staff |
-| POST | `/api/bills/:id/confirm` body `{ "payment": { "amount": 500, "method": "cash" } }` (payment optional) | admin, staff |
-| POST | `/api/bills/:id/payments` body `{ "amount", "method", "reference?", "note?" }` | admin, staff |
-| POST | `/api/bills/:id/convert` (quotation -> naya draft bill) | admin, staff |
-| POST | `/api/bills/:id/cancel` body `{ "reason": "..." }` | admin, staff |
-| GET | **`/api/passports/:code`** (QR scan; Plant ID jaise `PP-7K4M-9QXE`) | **public** |
-| GET | **`/api/passports/bill/:number`** (bill number se us bill ki plants ke codes) | **public**, sakht rate limit |
+| PATCH | `/api/bills/:id` (draft only) | admin, staff |
+| POST | `/api/bills/:id/confirm` body `{ "payment"? }` | admin, staff |
+| POST | `/api/bills/:id/payments` | admin, staff |
+| POST | `/api/bills/:id/convert` (quotation to draft bill) | admin, staff |
+| POST | `/api/bills/:id/cancel` | admin, staff |
+| GET | `/api/bills/:id/passports?qr=true` | admin, staff |
+| POST | `/api/bills/:id/passports` (issue any missing passports) | admin, staff |
+| GET | `/api/passports/:code` (QR scan, e.g. `PP-7K4M-9QXE`) | **public** |
+| GET | `/api/passports/bill/:number` | **public**, strict rate limit |
 | GET | `/api/passports?q=&status=&bill=` | admin, staff |
-| GET | `/api/passports/:code/details` (customer, private notes, staff naam) | admin, staff |
-| GET | `/api/passports/:code/qr` (QR ki PNG image) | admin, staff |
-| POST | `/api/passports/:code/history` (diagnosis / maintenance / note) | admin, staff |
-| GET | `/api/bills/:id/passports?qr=true` (bill par print ke liye QR data-URL) | admin, staff |
-| POST | `/api/bills/:id/passports` (jo na bane hon dobara banao) | admin, staff |
-| GET/POST/PATCH | `/api/sections` | admin, staff |
+| GET | `/api/passports/:code/details` | admin, staff |
+| GET | `/api/passports/:code/qr` (PNG) | admin, staff |
+| POST | `/api/passports/:code/history` | admin, staff |
+| GET / POST / PATCH | `/api/sections` | admin, staff |
 | DELETE | `/api/sections/:id` | admin |
 | GET | `/api/inventory?plant=&section=&lowStock=true` | admin, staff |
 | POST | `/api/inventory` | admin, staff |
@@ -88,19 +134,21 @@ Auth header: `Authorization: Bearer <token>`
 | PATCH | `/api/inventory/:id/adjust` body `{ "delta": -3 }` | admin, staff |
 | DELETE | `/api/inventory/:id` | admin |
 
-Responses: `{ success: true, data, meta? }` ya error par `{ success: false, message, details? }`.
+Response envelope: `{ "success": true, "data": ..., "meta"?: ... }`. Errors: `{ "success": false, "message": "...", "details"?: ... }`.
 
-## Plant, Condition, Inventory: teen alag layers
+## Data model: Plant, Condition, Inventory
 
-| Collection | Kya hai |
+The catalog is split into three independent layers because a plant detected by the ML model may not be in the nursery's stock.
+
+| Collection | Purpose |
 |---|---|
-| **Plant** | Knowledge base: naam, care, routine, aam bimariyan, ML labels. Nursery ke paas ho ya na ho. `isSellable: false` ho to sirf information (price zaroori nahi) |
-| **Condition** | Bimari/masla (pest_damage, yellowing, leaf_scorch ...): symptoms, causes, treatment steps, prevention. Ek condition kai plants par lagu hoti hai |
-| **Inventory** | Stock: plant + section + quantity. Total stock hamesha yahin se calculate hota hai |
+| **Plant** | Knowledge base: name, care profile, routine, common conditions, ML labels. Exists whether or not the nursery stocks it. `isSellable: false` makes it information-only (no price required). |
+| **Condition** | A disease or problem (`pest_damage`, `yellowing`, `leaf_scorch`, ...): symptoms, causes, treatment, prevention. One condition can apply to many plants. |
+| **Inventory** | Stock rows: plant + section + quantity. Total stock is always derived from here. |
 
-### ML labels kaise jurte hain
+## ML labels and the detection flow
 
-Har plant ke `mlClasses` mein model ke exact class names hote hain:
+Each plant stores the exact class names of the classifier in `mlClasses`:
 
 ```json
 "mlClasses": [
@@ -109,108 +157,116 @@ Har plant ke `mlClasses` mein model ke exact class names hote hain:
 ]
 ```
 
-- `condition: null` ka matlab **healthy**
-- Labels automatically normalize hote hain (`"Money-Plant Healthy"` -> `money_plant_healthy`)
-- Ek label sirf ek plant ka ho sakta hai (database level par unique)
-- Model ki spelling jaisi hai wahi rakho (jaise `draecena_makai_patta_healthy`), warna match nahi hoga
+- `condition: null` means **healthy**.
+- Labels are normalized automatically (`"Money-Plant Healthy"` becomes `money_plant_healthy`).
+- A label can belong to only one plant (enforced by a partial unique index).
+- Keep the model's spelling exactly (for example `draecena_makai_patta_healthy`), otherwise the label will not match.
 
-**Labels check karna** (training ke baad Colab mein `json.dump(class_names, open('labels.json','w'))`):
+**Verifying labels** (after training, export the class names, e.g. `json.dump(class_names, open('labels.json', 'w'))`):
 
 ```bash
 npm run check-labels -- labels.json
 ```
-Ye batata hai kaunse model labels database mein **MISSING** hain, aur kaunse database labels model mein nahi hain (spelling ka farq).
 
-### Detection flow: `POST /api/detections/resolve`
+The script reports model labels that are **missing** in the database and database labels that the model does not know (usually a spelling difference).
 
-App model ka label (aur confidence) bhejti hai. Response mein hamesha `status` hota hai:
+### `POST /api/detections/resolve`
 
-| status | Matlab | App kya dikhaye |
+The client sends the model's label and confidence. The response always contains a `status`:
+
+| Status | Meaning | Suggested client behavior |
 |---|---|---|
-| `identified` | Plant mil gayi | `plant` (care), `detected.condition` (null = healthy), `careRoutine`, `availability`, `alternatives` |
-| `low_confidence` | Confidence `DETECTION_MIN_CONFIDENCE` (default 0.6) se kam | "Dobara saaf photo lein" |
-| `not_plant` | Photo mein plant nahi | "Plant nazar nahi aaya" |
-| `unknown_label` | Model ne pehchana magar database mein nahi | "Pehchan hui, magar details abhi available nahi" (server log mein warning aati hai) |
+| `identified` | Plant found | Show `plant` (care), `detected.condition` (null = healthy), `careRoutine`, `availability`, `alternatives` |
+| `low_confidence` | Confidence below `DETECTION_MIN_CONFIDENCE` | Ask for a clearer photo |
+| `not_plant` | The image contains no plant | Show "no plant detected" |
+| `unknown_label` | Model recognized it, but it is not in the database | Show "recognized, details not available yet" (a warning is logged) |
 
-`identified` mein `availability.canBuy` false ho (stock khatam ya `isSellable: false`) to `alternatives` mein same category ke available plants aate hain.
+When `availability.canBuy` is false (out of stock or `isSellable: false`), `alternatives` lists available plants from the same category.
 
-Plants list/detail mein `stockStatus` (`in_stock` / `low_stock` / `out_of_stock`) aata hai; exact quantity sirf staff ko. Customers ko `mlClasses` nahi dikhti.
+Plant list/detail responses include `stockStatus` (`in_stock`, `low_stock`, `out_of_stock`). Exact quantities are visible to staff only, and customers never see `mlClasses`.
 
-## Billing (Step 2)
+## Billing
 
-- **Bill number**: `PL-2026-0001` (bill) aur `QT-2026-0001` (quotation). Har type + saal ka alag atomic counter. Saal Pakistan ke waqt se.
-- **Customer optional**: bina detail wale customer ki bill bina `customer` ke banti hai. Bill number hi uski pehchan hai.
-- **Items (3 tarah ki lines)**:
-  1. Catalog ki plant: `{ plant, quantity, section?, unitPrice?, affectsStock? }`. Naam aur rate snapshot hota hai; `unitPrice` se bargaining wala rate. Catalog mein price na ho to `unitPrice` dena zaroori.
-  2. Catalog mein nahi wali plant: `{ "kind": "other_plant", name, unitPrice, quantity }`. Bill aur records mein track hoti hai, stock nahi ghatta.
-  3. Custom (pot, khaad, service): `{ name, unitPrice, quantity }`. Na stock, na passport.
-- **Bill kabhi stock ki wajah se block nahi hoti.** Catalog plant ka stock na ho (inventory row nahi, 0, ya kam) to bill phir bhi banti hai aur response mein `warnings` aati hain (`no_stock` / `insufficient_stock`). Confirm par (Step 3) stock sirf tab ghatega jab poori quantity maujood ho; warna us line par stock nahi ghatega. `affectsStock: false` bhej kar kisi line ka stock manually band kar sakte ho.
-- **Hisaab server par**: `subtotal`, `discountAmount` (amount ya percent, subtotal se zyada nahi), `deliveryCharge`, `total`. Client ka bheja hua total/number ignore hota hai.
-- **Status flow**: `draft` -> `confirmed` -> `paid` (ya `cancelled`). Quotation: `draft` -> `converted` (ya `cancelled`). Bill delete nahi hoti, cancel hoti hai (hisaab ka record).
-- **Edit**: sirf `draft`. Update conditional hai: agar isi dauran koi bill confirm kar de to edit 409 deti hai.
+- **Bill numbers:** `PL-2026-0001` (bill) and `QT-2026-0001` (quotation). Each type and year has its own atomic counter; the year is computed in Pakistan time.
+- **Customer is optional.** A walk-in who gives no details gets a bill without a customer; the bill number is their identity.
+- **Three kinds of line items:**
+  1. Catalog plant: `{ plant, quantity, section?, unitPrice?, affectsStock? }`. Name and price are snapshotted; `unitPrice` records a negotiated rate. If the catalog has no price, `unitPrice` is required.
+  2. Plant not in the catalog: `{ "kind": "other_plant", name, unitPrice, quantity }`. Tracked on the bill and in records, but never deducts stock.
+  3. Custom item (pot, fertilizer, service): `{ name, unitPrice, quantity }`. No stock, no passport.
+- **Bills are never blocked by stock.** If stock is missing or insufficient the bill is still created and the response contains `warnings` (`no_stock` / `insufficient_stock`). On confirm, stock is deducted only when the full quantity is available. Set `affectsStock: false` to disable deduction for a line.
+- **Totals are computed on the server:** `subtotal`, `discountAmount` (amount or percent, never above the subtotal), `deliveryCharge`, `total`. Totals and numbers sent by the client are ignored.
+- **Status flow:** `draft` -> `confirmed` -> `paid` (or `cancelled`). Quotation: `draft` -> `converted` (or `cancelled`). Bills are never deleted; they are cancelled and kept as a financial record.
+- **Editing:** drafts only. The update is conditional, so if someone confirms the bill in the meantime the edit is rejected with 409.
 
-### Confirm (Step 3)
+### Confirm
 
-`POST /api/bills/:id/confirm`: bill ko atomically claim karta hai (do log ek saath confirm nahi kar sakte), phir har catalog-plant line ka stock ghatata hai.
+`POST /api/bills/:id/confirm` atomically claims the bill (two users cannot confirm it simultaneously) and then deducts stock for each catalog-plant line.
 
-- Har row par conditional atomic update (`quantity >= take`), isliye stock kabhi negative nahi hota, chahe do bills ek saath bechein.
-- `section` di ho to us section se, warna jahan stock ho (sabse zyada wale se shuru), zaroorat par kai sections se.
-- **Poori quantity maujood na ho to us line par stock bilkul nahi ghatta** (partial nahi). Bill phir bhi confirm hoti hai; response ke `stock` mein har line ka natija hai (`deducted`, ya `reason`: `no_stock` / `insufficient_stock` / `not_tracked`) aur line par `stockNote` save hota hai.
-- Kahan se kitna ghata, wo `items[].stockDeductions` mein save hota hai, taake cancel par bilkul wahi wapas jaye.
-- Beech mein DB error aaye to ghata hua stock wapas aur bill dobara `draft`. (Ye compensation tareeqa hai; Atlas par transactions baad mein laga sakte hain.)
+- Each inventory row is updated with a conditional atomic operation (`quantity >= take`), so stock never goes negative even when two bills are sold concurrently.
+- If `section` is given, stock is taken from that section; otherwise from wherever stock exists (largest first), spanning several sections if needed.
+- **If the full quantity is not available, nothing is deducted for that line** (no partial deduction). The bill is still confirmed; the response `stock` array reports a per-line result (`deducted`, or `reason`: `no_stock` / `insufficient_stock` / `not_tracked`) and the line stores a `stockNote`.
+- The exact deductions are stored in `items[].stockDeductions`, so a cancel restores precisely what was taken.
+- On a database error mid-way, deducted stock is restored and the bill returns to `draft`. This is compensation-based rollback; MongoDB transactions can be added later on Atlas.
 
 ### Payments
 
-- `amount > 0`, aur baqi raqam (`balance`) se zyada nahi ho sakti. Poori raqam ada hote hi status `paid` aur `paidAt`.
-- Compare-and-swap update: do payments ek saath aayen to bhi hisaab ghalat nahi hota. Decimal (0.1 + 0.2) safe hai.
-- Bill par virtuals: `balance`, `paymentStatus` (`unpaid` / `partial` / `paid`).
+- `amount > 0` and never more than the remaining `balance`. When the balance reaches zero the status becomes `paid` and `paidAt` is set.
+- Compare-and-swap updates keep totals correct when payments arrive concurrently. Decimal arithmetic is rounded safely.
+- Virtuals on the bill: `balance` and `paymentStatus` (`unpaid` / `partial` / `paid`).
 - Methods: `cash`, `bank_transfer`, `easypaisa`, `jazzcash`, `cheque`, `card`, `other`.
-- `confirm` ke saath `payment` bhej do to counter par ek hi call mein confirm + pehli payment.
+- Send `payment` with `confirm` to confirm and take the first payment in a single call.
 
-### Quotation -> Bill
+### Quotation to bill
 
-`POST /api/bills/:id/convert`: quotation `converted` ho jati hai aur nayi `PL-` bill `draft` mein banti hai. Lines, rate (quoted price), discount aur delivery wahi rehte hain; `quotationNumber`/`fromQuotation` se link hota hai.
+`POST /api/bills/:id/convert` marks the quotation `converted` and creates a new `PL-` bill in `draft`. Lines, quoted rates, discount and delivery charge are preserved, and the bill is linked through `fromQuotation` / `quotationNumber`.
 
 ### Cancel
 
-- `draft` / quotation: seedhi cancel.
-- `confirmed` / `paid`: stock wahi wapas jata hai jahan se ghata tha, `stockRestoredAt` set hota hai, aur agar paise aa chuke the to `refundDue` mein wapas karne wali raqam likhi jati hai (payments ka record rehta hai).
-- Dobara cancel 409 deti hai (stock double wapas nahi hota).
-- **Public nahi**: saare `/api/bills` routes staff-only hain. Public URL (Plant Passport) par customer ya paise ki koi cheez nahi aayegi.
+- `draft` / quotation: cancelled directly.
+- `confirmed` / `paid`: stock returns to the exact sections it was taken from, `stockRestoredAt` is set, passports are voided, and if money was received `refundDue` records the amount to return (the payment history is kept).
+- A second cancel returns 409, so stock is never restored twice.
+- **Not public:** every `/api/bills` route is staff-only.
 
-## Plant Passport (Step 4)
+## Plant Passport
 
-Har bechi gayi plant ka digital pasport. **Bill confirm hote hi khud ban jata hai**; confirm ke response mein `passports` (code + url) aate hain jo bill par QR ke saath chhapte hain.
+A digital passport for every plant sold. **It is issued automatically when a bill is confirmed**; the confirm response includes `passports` (code + URL) to print on the bill with a QR code.
 
-- **Plant ID**: `PP-7K4M-9QXE`. Random hai (8 characters, 0/O/1/I/L ke baghair), isliye guess nahi hota. Sequential bill number se alag cheez hai. Hath se likha ya lowercase/spaces ke saath bhi chalta hai (`pp 7k4m 9qxe`).
-- **QR** isi link ko encode karta hai: `PUBLIC_PASSPORT_URL` + code (`.env` mein website ka route set karo).
-- **Kin lines ka**: catalog plant aur catalog-se-bahar plant (`other_plant`). Custom (pot, khaad) ka nahi. Stock ghata ya nahi, farq nahi: sale hui hai to track hoti hai.
-- **Kitne**: line ki quantity `PASSPORT_INDIVIDUAL_MAX` (default 10) tak ho to har plant ka apna pasport/QR. Us se zyada (jaise 200 marigold) to poori line ka ek **batch** pasport (`quantity` ke saath).
-- **Dobara banana safe**: `POST /api/bills/:id/passports` sirf wahi banata hai jo pehle se na hon. Confirm ke waqt pasport fail ho to confirm khatam nahi hoti (`passportError` aata hai), baad mein isse recover karo.
-- **Cancel par void**: bill cancel ho to uske pasport `void` ho jate hain; public page par sirf "no longer valid" dikhta hai.
+- **Plant ID:** `PP-7K4M-9QXE`. Random (8 characters, excluding `0/O/1/I/L`), so it cannot be guessed, and unrelated to the sequential bill number. Hand-typed input is tolerated (`pp 7k4m 9qxe`).
+- **QR code** encodes `PUBLIC_PASSPORT_URL` + code.
+- **Which lines:** catalog plants and out-of-catalog plants (`other_plant`); custom items are excluded. Stock deduction does not matter: a sold plant is tracked.
+- **How many:** up to `PASSPORT_INDIVIDUAL_MAX` (default 10) gives one passport per plant; above that, one **batch** passport for the whole line (with `quantity`).
+- **Safe to re-run:** `POST /api/bills/:id/passports` only creates what is missing. If passport issuing fails during confirm, the confirm still succeeds (`passportError`) and can be recovered with this endpoint.
+- **Void on cancel:** cancelling a bill voids its passports; the public page then shows only "no longer valid".
 
-### Public page par kya dikhta hai (aur kya kabhi nahi)
+### What the public page exposes (and never exposes)
 
-- **Dikhta hai**: plant ka naam, care profile aur routine (catalog se live), aam bimariyan, history (sale, diagnosis, maintenance, public notes), sehat ka khulasa, aur bill number (sirf hawala).
-- **Kabhi nahi**: customer ka naam/phone/address, price, discount, payments, staff ke naam/ids, `isPublic: false` notes, catalog ki internal fields (`mlClasses`, `isSellable`).
-- Jo customer koi detail nahi deta, uski bill ka number hi uski pehchan hai: website par bill number daal kar apni plants ke codes mil jate hain (`GET /api/passports/bill/PL-2026-0007`). Sequential numbers ko ek ek karke try karna mehnga banane ke liye us route par 15 requests/minute ki limit hai, aur draft/cancelled/na-maujood bill sab par ek jaisa 404 aata hai. Agar baad mein chaho to bill par chhota secret code bhi laga sakte hain.
+- **Exposed:** plant name, live care profile and routine from the catalog, common conditions, history (sale, diagnosis, maintenance, public notes), health summary, and the bill number as a reference only.
+- **Never exposed:** customer name/phone/address, price, discount, payments, staff names or ids, notes marked `isPublic: false`, internal catalog fields (`mlClasses`, `isSellable`).
+- Customers who give no details are identified by bill number alone: entering it on the website returns their plant codes (`GET /api/passports/bill/PL-2026-0007`). To make enumeration of sequential numbers expensive, this route is limited to 15 requests/minute and returns an identical 404 for draft, cancelled and unknown bills. A short secret code on the bill can be added later if needed.
 
-### History (zindagi ka record)
+### History
 
-Staff `POST /api/passports/:code/history` se `diagnosis` (condition aur ML `confidence` ke saath), `maintenance` ya `note` jodta hai. `isPublic: false` ho to sirf staff ko dikhta hai. `sale` entry sirf system banata hai.
+Staff add `diagnosis` (with a condition and ML `confidence`), `maintenance` or `note` entries through `POST /api/passports/:code/history`. Entries with `isPublic: false` are visible to staff only. `sale` entries are created only by the system.
 
-## Naya module kaise add karein
+## Accounts, reviews and employees (update 2)
+
+- **Auth:** e-mail verification, forgot/reset/change password, lockout after repeated failures. In development, mails are printed to the console unless `SMTP_HOST` is set.
+- **One QR per bill:** the QR on the bill opens the passports of every plant on it (`/passports/share/:shareCode`); customers can rate and review each plant and the purchase there. Staff moderate under `/reviews/manage`.
+- **Employees (admin only):** employees, advances, bonuses/deductions, attendance and monthly payroll with automatic recovery of advances from salary.
+- Details: [docs/API.md, section 16](docs/API.md).
+
+## Adding a new module
 
 1. `models/X.js`
 2. `controllers/x.controller.js`
-3. `routes/x.routes.js` (zod schema + `protect`/`authorize`)
-4. `routes/index.js` mein `router.use('/x', xRoutes)`
+3. `routes/x.routes.js` (Zod schema + `protect` / `authorize`)
+4. Mount it in `routes/index.js`: `router.use('/x', xRoutes)`
 
-## Next modules (roadmap)
+## Roadmap
 
-- Image upload + ML service (FastAPI) se `/detections/resolve` ko jorna
-- Passport: owner claim / "My Plants" (login ke baad), ownership transfer, customer-side diagnosis upload
-- Supplier + LedgerEntry (seed ledger)
-- Campaign (map tracking)
-- Irrigation endpoints (ESP32 ke liye device token)
-- Image upload (Cloudinary)
+- Image upload (Cloudinary) and integration of the ML service (FastAPI) with `/detections/resolve`
+- Passport: owner claim / "My Plants" after login, ownership transfer, customer-side diagnosis upload
+- Supplier and ledger entries (seed company running account)
+- Campaigns (map tracking)
+- Irrigation endpoints (device token for ESP32)
+- MongoDB transactions on Atlas

@@ -61,6 +61,8 @@ const billSchema = new mongoose.Schema(
   {
     number: { type: String, required: true, unique: true, uppercase: true, trim: true }, // PL-2026-0001 / QT-2026-0001
     type: { type: String, enum: BILL_TYPES, default: 'bill', index: true },
+    // Secret key of the single QR printed on the bill (see services/passports.js)
+    shareCode: { type: String }, // set explicitly when a bill is created (no schema default: legacy bills must not get an unsaved code)
     status: { type: String, enum: BILL_STATUSES, default: 'draft', index: true },
 
     // Optional: jo customer kuch detail na de, uski bill bina customer ke banti hai
@@ -110,6 +112,7 @@ const billSchema = new mongoose.Schema(
 );
 
 billSchema.index({ createdAt: -1 });
+billSchema.index({ shareCode: 1 }, { unique: true, partialFilterExpression: { shareCode: { $type: 'string' } } });
 
 // Baqi raqam (total - ada shuda)
 billSchema.virtual('balance').get(function balance() {

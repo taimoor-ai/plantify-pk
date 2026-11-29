@@ -3,6 +3,7 @@ import ApiError from '../utils/ApiError.js';
 import { nextBillNumber } from './numbering.js';
 import { computeTotals, round2 } from './billing.js';
 import { deductStock, restoreStock, reapplyDeductions } from './stock.js';
+import { generateShareCode } from '../utils/passportCode.js';
 import { issuePassportsForBill, voidPassportsForBill } from './passports.js';
 
 const EPS = 0.001;
@@ -170,6 +171,7 @@ export async function convertQuotation(id, user) {
     const bill = await Bill.create({
       number: await nextBillNumber('bill'),
       type: 'bill',
+      shareCode: generateShareCode(),
       customer: quotation.customer,
       items: lines,
       itemCount: lines.length,

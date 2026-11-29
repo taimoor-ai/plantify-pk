@@ -2,73 +2,114 @@ import Passport from '../models/Passport.js';
 import Plant from '../models/Plant.js';
 import Bill from '../models/Bill.js';
 import Condition from '../models/Condition.js';
+import Review from '../models/Review.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { getPagination, pageMeta } from '../utils/pagination.js';
-import { issuePassportsForBill, passportSummary, qrDataUrl, qrPngBuffer } from '../services/passports.js';
+import {
+  issuePassportsForBill,
+  passportSummary,
+  qrDataUrl,
+  qrPngBuffer,
+  ensureShareCode,
+  billShareSummary,
+  billQrDataUrl,
+  billQrPngBuffer,
+} from '../services/passports.js';
+import { CONDITION_PUBLIC, loadPublicPlants, toPublicPassport } from '../services/passportView.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Public page par sirf plant ki info jati hai: kabhi customer, price, payments ya staff ke naam nahi.
-const PLANT_PUBLIC_FIELDS =
-  'name urduName scientificName family localNames category description images tags care careRoutine commonConditions';
-const CONDITION_PUBLIC =
-  'key name urduName type severity description symptoms causes treatment prevention recoveryNote needsExpert';
-
 // ---------------------------------------------------------------- PUBLIC
 
-// QR scan: GET /api/passports/:code
+// Scan of a single plant's QR: GET /api/passports/:code
 export const getPublicPassport = asyncHandler(async (req, res) => {
   const passport = await Passport.findOne({ code: req.params.code })
     .populate('history.condition', CONDITION_PUBLIC)
     .lean();
   if (!passport) throw ApiError.notFound('Plant ID not found');
 
-  if (passport.status === 'void') {
-    return res.json({
-      success: true,
-      data: { code: passport.code, status: 'void', message: 'This Plant Passport is no longer valid.' },
-    });
-  }
+  const plants = passport.status === 'void' ? new Map() : await loadPublicPlants([passport]);
+  res.json({ success: true, data: toPublicPassport(passport, plants) });
+});
 
-  const plant = passport.plant
-    ? await Plant.findById(passport.plant)
-        .select(PLANT_PUBLIC_FIELDS)
-        .populate('commonConditions.condition', CONDITION_PUBLIC)
-        .lean()
-    : null; // catalog-se-bahar plant: abhi care profile nahi
+// ---------------------------------------------------------------- PUBLIC: ONE QR PER BILL
 
-  const history = (passport.history || [])
-    .filter((h) => h.isPublic !== false)
-    .sort((a, b) => new Date(a.at) - new Date(b.at))
-    .map((h) => ({
-      type: h.type,
-      at: h.at,
-      title: h.title,
-      details: h.details,
-      condition: h.condition ?? null,
-      confidence: h.confidence ?? null,
-      photoUrl: h.photoUrl,
-    })); // `by` jaan-boojh kar nahi
+// Only a confirmed/paid bill has a public page. Unknown, draft, cancelled: identical 404.
+async function findShareableBill(shareCode) {
+  const bill = await Bill.findOne({ shareCode, type: 'bill', status: { $in: ['confirmed', 'paid'] } }).select(
+    'number confirmedAt'
+  );
+  if (!bill) throw ApiError.notFound('Bill page not found');
+  return bill;
+}
 
-  const lastDiagnosis = [...history].reverse().find((h) => h.type === 'diagnosis');
+const publicReview = (r) => ({
+  rating: r.rating,
+  comment: r.comment,
+  displayName: r.displayName,
+  reply: r.reply?.text ? { text: r.reply.text, at: r.reply.at } : null,
+  updatedAt: r.updatedAt,
+});
+
+// The single QR printed on the bill: GET /api/passports/share/:shareCode
+// Opens the passports of ALL plants of the bill, plus the customer's own reviews. No customer/price/payment data.
+export const getBillPage = asyncHandler(async (req, res) => {
+  const bill = await findShareableBill(req.params.shareCode);
+
+  const passports = await Passport.find({ bill: bill._id, status: 'active' })
+    .populate('history.condition', CONDITION_PUBLIC)
+    .sort({ createdAt: 1 })
+    .lean();
+  const plantMap = await loadPublicPlants(passports);
+  const reviews = await Review.find({ bill: bill._id }).lean();
+
+  const byPassport = new Map(reviews.filter((r) => r.passport).map((r) => [String(r.passport), r]));
+  const overall = reviews.find((r) => !r.passport);
 
   res.json({
     success: true,
     data: {
-      code: passport.code,
-      status: passport.status,
-      plantName: passport.plantName,
-      quantity: passport.quantity,
-      billNumber: passport.billNumber, // sirf hawala: is se customer ki koi detail nahi milti
-      soldAt: passport.soldAt,
-      plant,
-      health: lastDiagnosis
-        ? { isHealthy: !lastDiagnosis.condition, condition: lastDiagnosis.condition, checkedAt: lastDiagnosis.at }
-        : null,
-      history,
+      billNumber: bill.number,
+      soldAt: bill.confirmedAt,
+      plantCount: passports.reduce((n, p) => n + p.quantity, 0),
+      plants: passports.map((p) => ({
+        ...toPublicPassport(p, plantMap),
+        review: byPassport.has(String(p._id)) ? publicReview(byPassport.get(String(p._id))) : null,
+      })),
+      review: overall ? publicReview(overall) : null, // overall review of the purchase
     },
   });
+});
+
+// Customer rating/review through the bill QR. Whoever holds the (unguessable) share code bought the plants.
+// One review per plant and one overall; sending again edits it. Staff-hidden reviews stay hidden.
+export const submitReview = asyncHandler(async (req, res) => {
+  const bill = await findShareableBill(req.params.shareCode);
+  const { passportCode, rating, comment, name } = req.body;
+
+  let passport = null;
+  if (passportCode) {
+    passport = await Passport.findOne({ bill: bill._id, code: passportCode, status: 'active' }).select(
+      'code plant plantName'
+    );
+    if (!passport) throw ApiError.notFound('That plant is not part of this bill');
+  }
+
+  const set = { rating, passportCode: passport?.code, plant: passport?.plant, plantName: passport?.plantName };
+  if (comment !== undefined) set.comment = comment;
+  if (name !== undefined) set.displayName = name;
+
+  const filter = { bill: bill._id, passport: passport ? passport._id : null };
+  let review;
+  for (let attempt = 0; attempt < 2 && !review; attempt += 1) {
+    try {
+      review = await Review.findOneAndUpdate(filter, { $set: set }, { new: true, upsert: true, runValidators: true });
+    } catch (err) {
+      if (err?.code !== 11000 || attempt === 1) throw err; // two simultaneous first submissions: retry once
+    }
+  }
+  res.json({ success: true, message: 'Thank you for your review', data: publicReview(review) });
 });
 
 // "Meri plants" bina account ke: bill number likho, us bill ki saari plants ke code mil jayen.
@@ -171,4 +212,20 @@ export const issueBillPassports = asyncHandler(async (req, res) => {
   const bill = await loadIssuedBill(req.params.id);
   const { all, created } = await issuePassportsForBill(bill);
   res.status(created ? 201 : 200).json({ success: true, created, data: await printable(all, req.query.qr) });
+});
+
+// ---------------------------------------------------------------- BILL QR (staff)
+
+// The single QR to print on the bill: GET /api/bills/:id/share  (code, url and QR as a data URL)
+export const getBillShare = asyncHandler(async (req, res) => {
+  const bill = await loadIssuedBill(req.params.id);
+  bill.shareCode = await ensureShareCode(bill);
+  res.json({ success: true, data: { ...billShareSummary(bill), qr: await billQrDataUrl(bill.shareCode) } });
+});
+
+// PNG of the bill QR for printing: GET /api/bills/:id/qr
+export const getBillQrPng = asyncHandler(async (req, res) => {
+  const bill = await loadIssuedBill(req.params.id);
+  const code = await ensureShareCode(bill);
+  res.type('png').send(await billQrPngBuffer(code));
 });

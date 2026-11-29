@@ -9,6 +9,7 @@ import {
   updateInventory,
   adjustInventory,
   deleteInventory,
+  transferInventory,
 } from '../controllers/inventory.controller.js';
 
 const router = Router();
@@ -23,10 +24,22 @@ const createBody = z.object({
   lowStockThreshold: z.number().int().min(0).optional(),
 });
 
-const updateBody = z.object({
-  quantity: z.number().int().min(0).optional(),
-  lowStockThreshold: z.number().int().min(0).optional(),
-});
+const updateBody = z
+  .object({
+    quantity: z.number().int().min(0).optional(),
+    lowStockThreshold: z.number().int().min(0).optional(),
+  })
+  .refine((o) => Object.keys(o).length > 0, { message: 'Send quantity and/or lowStockThreshold' });
+
+// Move stock of one plant from one section to another
+const transferBody = z
+  .object({
+    plant: objectId,
+    fromSection: objectId,
+    toSection: objectId,
+    quantity: z.number().int().min(1),
+  })
+  .refine((b) => b.fromSection !== b.toSection, { message: 'fromSection and toSection must differ' });
 
 const adjustBody = z.object({
   delta: z
@@ -49,9 +62,11 @@ const listQuery = z.object({
 router.use(protect, authorize('admin', 'staff'));
 
 router.get('/', validate({ query: listQuery }), listInventory);
+router.post('/transfer', validate({ body: transferBody }), transferInventory); // before /:id routes
 router.get('/:id', validate({ params: idParam }), getInventory);
 router.post('/', validate({ body: createBody }), createInventory);
 router.patch('/:id', validate({ params: idParam, body: updateBody }), updateInventory);
+router.put('/:id', validate({ params: idParam, body: updateBody }), updateInventory);
 router.patch('/:id/adjust', validate({ params: idParam, body: adjustBody }), adjustInventory);
 router.delete('/:id', authorize('admin'), validate({ params: idParam }), deleteInventory);
 
