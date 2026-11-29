@@ -1322,3 +1322,45 @@ Vehicles and carriages are staff-only. A carriage is one trip carrying several p
 | 17.7 | `POST /vehicles`, `POST /carriages`, add 2 packed orders, `load`, `depart`, `deliver` both, `complete` | Orders `dispatched` on depart; complete only works after delivery |
 | 17.8 | Admin: `POST /branches` (lat 33.6, lng 73.05); open `/map` | Marker on the map; `GET /branches/nearest?lat=33.7&lng=73.1` lists it first |
 | 17.9 | Staff `POST /suppliers` | 403 |
+
+
+## 18. Update 4: products and kits, "new in stock" e-mail subscriptions
+
+Run `npm test` (160 + 127 checks).
+
+### 18.1 Products and kits
+
+For non-plant goods: `kit` (for example an Insect Repellent Kit), `fertilizer`, `pesticide`, `soil`, `pot`, `tool`, `seed`, `other`.
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `GET /products?type=&q=&inStock=true` | public | Active only. Customers see `inStock` (true/false), **not** the stock number |
+| `GET /products/:id` | public | Inactive ones are 404 for the public |
+| `POST /products` | staff | `{ name (unique), type?, price, stock?, description?, includes? ["Neem oil 250ml", "Sprayer"], images?, lowStockThreshold?, notifySubscribers? }` |
+| `PATCH` or `PUT /products/:id` | staff | |
+| `POST /products/:id/stock` `{ delta }` | staff | `+10` new stock, `-2` sold or damaged. Atomic, never below zero (400) |
+| `DELETE /products/:id` | staff | Hides it from the shop (kept in the database) |
+
+Products are **not yet sellable through bills and orders**; this update covers the catalogue, stock and subscriber e-mails.
+
+### 18.2 Subscriptions
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `POST /subscriptions` `{ email, name? }` | public, 10/hour/IP | Sends a confirmation link. The answer is the same for new, known and confirmed addresses |
+| `POST /subscriptions/confirm` `{ email, token }` | public | Token from the mail (64 hex). Starts the subscription |
+| `POST /subscriptions/unsubscribe` `{ email, token }` | public | The link is in every mail |
+| `GET /subscriptions` | staff | Confirmed, active subscribers |
+
+The website pages that the mail links open are `CLIENT_URL/subscribe/confirm?email=&token=` and `CLIENT_URL/unsubscribe?email=&token=`; each page reads `email` and `token` from the URL and calls the matching POST. The tokens are an HMAC of the address with `JWT_SECRET`, so nothing is stored and nobody can confirm or unsubscribe an address they cannot read mail for.
+
+### 18.3 When subscribers are mailed
+
+Only **confirmed, active** subscribers get a mail (name, price, description, link, unsubscribe link). Each item announces itself **once** (`announcedAt` is set atomically, so a retry or a double click never mails twice):
+
+- a **product** the first time it is active and has stock: when created with `stock > 0`, or when stock is first added with `POST /products/:id/stock`. `notifySubscribers: false` on create keeps it quiet for good;
+- a **plant** the first time stock is added for it with `POST /inventory` while it has no stock anywhere (plants that already had stock before this update are not announced).
+
+The response of the triggering call has `subscribersNotified` (how many mails were queued). Sending continues in the background, one mail at a time; a failed mail is logged and does not break the request. Without `SMTP_HOST` the mails print in the server console.
+
+Not announced: stock added through supplier purchases, inventory adjust or transfer.

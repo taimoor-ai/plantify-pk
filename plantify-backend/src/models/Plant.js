@@ -69,6 +69,7 @@ const plantSchema = new mongoose.Schema(
     tags: [{ type: String, trim: true, lowercase: true }],
 
     // ---- Selling (inventory alag collection mein hai) ----
+    announcedAt: { type: Date }, // subscribers were told this plant is in stock (once)
     isSellable: { type: Boolean, default: true, index: true }, // false => sirf information, bechna nahi
     price: { type: Number, min: 0 }, // sellable ho to zaroori
 

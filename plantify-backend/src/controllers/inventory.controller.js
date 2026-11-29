@@ -1,6 +1,7 @@
 import Inventory from '../models/Inventory.js';
 import Plant from '../models/Plant.js';
 import Section from '../models/Section.js';
+import { announceNewStock } from '../services/newsletter.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { getPagination, pageMeta } from '../utils/pagination.js';
@@ -39,8 +40,15 @@ export const createInventory = asyncHandler(async (req, res) => {
   if (!plantDoc) throw ApiError.badRequest('Plant does not exist');
   if (!sectionDoc) throw ApiError.badRequest('Section does not exist');
 
+  // A plant with no stock anywhere that now gets some is "new in stock": tell the subscribers once
+  const firstStock = req.body.quantity > 0 && !(await Inventory.exists({ plant, quantity: { $gt: 0 } }));
   const item = await Inventory.create(req.body); // duplicate plant+section => 409
-  res.status(201).json({ success: true, data: await item.populate(populate) });
+  let subscribersNotified;
+  if (firstStock) {
+    const p = await Plant.findOneAndUpdate({ _id: plant, isActive: true, isSellable: true, announcedAt: null }, { $set: { announcedAt: new Date() } });
+    if (p) subscribersNotified = await announceNewStock({ kind: 'plant', name: p.name, price: p.price, description: p.description, path: `/plants/${p._id}` });
+  }
+  res.status(201).json({ success: true, data: await item.populate(populate), ...(subscribersNotified !== undefined ? { subscribersNotified } : {}) });
 });
 
 export const updateInventory = asyncHandler(async (req, res) => {

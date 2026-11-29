@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const imp = (rel) => import(pathToFileURL(path.join(root, rel)).href); // also works on Windows paths
 const jwt = (await import('jsonwebtoken')).default;
 const { installFake } = await imp('tests/fakeDb.mjs');
-const names = ['User', 'Plant', 'Condition', 'Section', 'Inventory', 'Customer', 'Counter', 'Bill', 'Passport', 'Review', 'Employee', 'Advance', 'Adjustment', 'Attendance', 'Payroll'];
+const names = ['User', 'Plant', 'Condition', 'Section', 'Inventory', 'Customer', 'Counter', 'Bill', 'Passport', 'Review', 'Employee', 'Advance', 'Adjustment', 'Attendance', 'Payroll', 'Subscriber'];
 const M = {};
 for (const n of names) M[n] = (await imp(`src/models/${n}.js`)).default;
 const db = installFake(M);

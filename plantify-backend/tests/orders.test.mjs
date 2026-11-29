@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const imp = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 const { installFake } = await imp('tests/fakeDb.mjs');
 const names = ['User', 'Plant', 'Condition', 'Section', 'Inventory', 'Customer', 'Counter', 'Bill', 'Passport', 'Review', 'Employee',
-  'Branch', 'Faq', 'Supplier', 'Purchase', 'SupplierPayment', 'Order', 'Vehicle', 'Carriage'];
+  'Branch', 'Faq', 'Supplier', 'Purchase', 'SupplierPayment', 'Order', 'Vehicle', 'Carriage', 'Product', 'Subscriber'];
 const M = {};
 for (const n of names) M[n] = (await imp(`src/models/${n}.js`)).default;
 const db = installFake(M);
@@ -18,6 +18,10 @@ const { isOpenNow, distanceKm } = await imp('src/utils/geo.js');
 
 let fails = 0, total = 0;
 const check = (name, cond, extra = '') => { total++; if (!cond) fails++; console.log(cond ? 'PASS' : 'FAIL', name, cond ? '' : JSON.stringify(extra)); };
+const mails = [];
+const origLog = console.log;
+console.log = (...a) => { const t = a.join(' '); if (t.includes('[DEV MAIL]')) mails.push(t); else origLog(...a); };
+const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 const server = app.listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
 let ip = 1;
@@ -317,6 +321,92 @@ check('FAQ update', s === 200 && b.data.answer === '3-5 working days');
 [s] = await api('DELETE', `/faqs/${f1._id}`, undefined, ST);
 [s, b] = await api('GET', '/faqs/manage', undefined, ST);
 check('FAQ delete', b.data.length === 1);
+
+// ================================================================ PRODUCTS + SUBSCRIPTIONS
+console.log('\n--- products, kits, subscriptions ---');
+const tokenFrom = (re) => re.exec(mails.at(-1))[1];
+[s, b] = await api('POST', '/subscriptions', { email: 'not-an-email' });
+check('bad e-mail -> 400', s === 400);
+mails.length = 0;
+[s, b] = await api('POST', '/subscriptions', { email: 'Fan@Example.com', name: 'Fan' });
+const msg1 = b.message;
+check('subscribe sends a confirmation mail only', s === 200 && mails.length === 1 && /subscribe\/confirm/.test(mails[0]));
+const cTok = tokenFrom(/token=([a-f0-9]{64})/);
+const dbSub = () => db.raw(M.Subscriber).find((x) => x.email === 'fan@example.com');
+check('not mailed before confirming', dbSub().confirmed === false);
+[s] = await api('POST', '/subscriptions/confirm', { email: 'fan@example.com', token: 'f'.repeat(64) });
+check('wrong confirm token -> 400', s === 400);
+[s] = await api('POST', '/subscriptions/confirm', { email: 'fan@example.com', token: cTok });
+check('confirm ok', s === 200 && dbSub().confirmed === true);
+mails.length = 0;
+[s, b] = await api('POST', '/subscriptions', { email: 'fan@example.com' });
+check('subscribing again: same answer, no extra mail', b.message === msg1 && mails.length === 0);
+await api('POST', '/subscriptions', { email: 'pending@example.com' }); // never confirms
+[s, b] = await api('GET', '/subscriptions', undefined, ST);
+check('staff sees only confirmed subscribers', s === 200 && b.data.length === 1);
+[s] = await api('GET', '/subscriptions', undefined, C1);
+check('customer cannot list subscribers', s === 403);
+
+mails.length = 0;
+[s, b] = await api('POST', '/products', { name: 'Insect Repellent Kit', type: 'kit', price: 1200, stock: 10, includes: ['Neem oil 250ml', 'Sprayer', 'Yellow sticky traps x5'], description: 'Natural pest control for indoor plants' }, ST);
+const kit = b.data;
+await wait();
+check('new kit with stock: 201 and 1 subscriber notified', s === 201 && b.subscribersNotified === 1 && mails.length === 1, b);
+check('mail names the kit, price, link and an unsubscribe link', /Insect Repellent Kit/.test(mails[0]) && /Rs 1200/.test(mails[0]) && /products\/[a-f0-9]{24}/.test(mails[0]) && /unsubscribe\?email=fan%40example.com&token=[a-f0-9]{64}/.test(mails[0]) && /to: fan@example.com/.test(mails[0]), mails[0]);
+check('only the confirmed address got it', !mails.some((m) => /pending@example.com/.test(m)));
+mails.length = 0;
+[s, b] = await api('POST', `/products/${kit._id}/stock`, { delta: 5 }, ST);
+await wait();
+check('more stock later: no second announcement', s === 200 && b.data.stock === 15 && b.subscribersNotified === undefined && mails.length === 0, b);
+[s] = await api('POST', '/products', { name: 'Insect Repellent Kit', price: 1 }, ST);
+check('duplicate product name -> 409', s === 409);
+[s] = await api('POST', '/products', { name: 'Kit', price: 1 }, C1);
+check('customer cannot add products', s === 403);
+
+[s, b] = await api('POST', '/products', { name: 'Neem Spray', type: 'pesticide', price: 400 }, ST);
+const neem = b.data;
+await wait();
+check('product created without stock: nobody mailed yet', s === 201 && b.subscribersNotified === undefined && mails.length === 0);
+[s, b] = await api('POST', `/products/${neem._id}/stock`, { delta: 20 }, ST);
+await wait();
+check('first stock announces it', b.subscribersNotified === 1 && mails.length === 1 && /Neem Spray/.test(mails[0]), b);
+[s, b] = await api('POST', `/products/${neem._id}/stock`, { delta: -50 }, ST);
+check('cannot remove more than in stock -> 400', s === 400);
+mails.length = 0;
+[s, b] = await api('POST', '/products', { name: 'Quiet Pot', type: 'pot', price: 300, stock: 4, notifySubscribers: false }, ST);
+await wait();
+check('notifySubscribers:false sends nothing', s === 201 && mails.length === 0);
+
+[s, b] = await api('GET', '/products?type=kit');
+check('public list: kit visible, stock count hidden, inStock shown', s === 200 && b.data.length === 1 && b.data[0].stock === undefined && b.data[0].inStock === true, b);
+[s, b] = await api('GET', `/products/${kit._id}`, undefined, ST);
+check('staff sees the stock number', b.data.stock === 15);
+await api('DELETE', `/products/${kit._id}`, undefined, ST);
+[s] = await api('GET', `/products/${kit._id}`);
+check('deactivated product is a 404 for the public', s === 404);
+
+// a plant stocked for the first time announces too, once
+mails.length = 0;
+const fern = await mk('Boston Fern', 500);
+[s, b] = await api('POST', '/inventory', { plant: fern._id, section: sec, quantity: 12 }, ST);
+await wait();
+check('new plant stocked for the first time -> subscribers mailed', s === 201 && b.subscribersNotified === 1 && /Boston Fern/.test(mails[0]), b);
+mails.length = 0;
+const sec3 = (await api('POST', '/sections', { name: 'Fern Corner' }, ST))[1].data._id;
+[s, b] = await api('POST', '/inventory', { plant: fern._id, section: sec3, quantity: 3 }, ST);
+await wait();
+check('same plant in another section: no new mail', s === 201 && mails.length === 0 && b.subscribersNotified === undefined);
+
+// unsubscribe
+const uTok = /unsubscribe\?email=[^&]+&token=([a-f0-9]{64})/.exec((await (async () => { mails.length = 0; await api('POST', '/products', { name: 'Moss Pole', type: 'tool', price: 150, stock: 2 }, ST); await wait(); return mails[0]; })()))[1];
+[s] = await api('POST', '/subscriptions/unsubscribe', { email: 'fan@example.com', token: 'a'.repeat(64) });
+check('wrong unsubscribe token -> 400', s === 400 && dbSub().isActive === true);
+[s] = await api('POST', '/subscriptions/unsubscribe', { email: 'fan@example.com', token: uTok });
+check('unsubscribe with the mailed link works', s === 200 && dbSub().isActive === false);
+mails.length = 0;
+await api('POST', '/products', { name: 'Grow Light', type: 'tool', price: 2500, stock: 3 }, ST);
+await wait();
+check('unsubscribed address gets nothing more', mails.length === 0);
 
 console.log(`\n${total - fails}/${total} passed`);
 server.close();

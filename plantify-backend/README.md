@@ -66,7 +66,7 @@ src/
   config/        environment validation, database connection
   models/        User, Plant, Condition, Section, Inventory, Customer, Counter, Bill, Passport, Review,
                  Employee, Advance, Adjustment, Attendance, Payroll, Branch, Faq, Supplier, Purchase,
-                 SupplierPayment, Order, Vehicle, Carriage
+                 SupplierPayment, Order, Vehicle, Carriage, Product, Subscriber
   services/      availability, billing, numbering, stock, billFlow, passports, orderFlow, payroll, mailer
   controllers/   request handlers
   routes/        route definitions + Zod validation
@@ -141,6 +141,9 @@ Auth header: `Authorization: Bearer <token>`
 | POST / PATCH / DELETE | `/api/faqs`, `/api/branches` | staff (FAQs), admin (branches) |
 | * | `/api/suppliers`, `/api/purchases`, `/api/supplier-payments` (supplier ledger) | admin |
 | * | `/api/vehicles`, `/api/carriages` (plant transport) | admin, staff |
+| GET | `/api/products`, `/api/products/:id` (kits, fertilizers, pots ...) | public |
+| POST / PATCH / DELETE | `/api/products`, `/api/products/:id/stock` | staff |
+| POST | `/api/subscriptions` (+ `/confirm`, `/unsubscribe`): "new in stock" e-mails, double opt-in | public |
 
 Full details for these (and everything else) are in `docs/API.md` (sections 16 and 17).
 
