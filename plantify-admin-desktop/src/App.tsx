@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, BarChart3, CalendarClock, ChevronDown, Droplets, LayoutDashboard, Search, Settings as Cog, ShoppingCart, Sparkles, Sprout, Users } from "lucide-react";
+import { Bell, BarChart3, CalendarClock, ChevronDown, ChevronLeft, Droplets, LayoutDashboard, Search, Settings as Cog, ShoppingCart, Sparkles, Sprout, Users } from "lucide-react";
 import { cx, PlantArt } from "./ui";
 import Dashboard from "./pages/Dashboard";
 import Plants from "./pages/Plants";
@@ -26,12 +26,23 @@ export default function App() {
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem("sidebar") !== "closed"; } catch { return true; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("sidebar", open ? "open" : "closed"); } catch { /* storage unavailable */ }
+  }, [open]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "k") {
         e.preventDefault();
         search.current?.focus();
+      } else if (key === "b") {
+        e.preventDefault();
+        setOpen((o) => !o);
       }
     };
     window.addEventListener("keydown", k);
@@ -55,31 +66,51 @@ export default function App() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-60 shrink-0 flex-col bg-f900 px-3 py-5 text-white">
-        <div className="mb-6 flex items-center gap-2.5 px-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-f600"><Sprout size={20} strokeWidth={2.2} /></span>
-          <span className="text-xl font-extrabold tracking-tight">Plantify</span>
+      <aside
+        className="relative z-10 shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+        style={{ width: open ? 240 : 72 }}
+      >
+        <div className="flex h-full flex-col overflow-hidden bg-f900 px-3 py-5 text-white">
+          <div className="mb-6 flex items-center gap-2.5 px-1.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-f600"><Sprout size={20} strokeWidth={2.2} /></span>
+            <span className={cx("text-xl font-extrabold tracking-tight whitespace-nowrap transition-opacity duration-200", open ? "opacity-100 delay-100" : "opacity-0")}>Plantify</span>
+          </div>
+          <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
+            {nav.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setPage(id)}
+                aria-current={page === id ? "page" : undefined}
+                aria-label={label}
+                title={open ? undefined : label}
+                className={cx(
+                  "flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-[15px] text-left text-[13.5px] font-medium whitespace-nowrap transition-colors",
+                  page === id ? "bg-f600 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
+                )}
+              >
+                <Icon size={18} strokeWidth={2} className="shrink-0" />
+                <span className={cx("transition-opacity duration-200", open ? "opacity-100 delay-100" : "opacity-0")}>{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div
+            aria-hidden={!open}
+            className={cx("w-[216px] rounded-2xl bg-f800 p-4 transition-opacity duration-200", open ? "opacity-100 delay-100" : "pointer-events-none opacity-0")}
+          >
+            <p className="font-bold">Go Green</p>
+            <p className="mt-0.5 text-xs text-white/75">Together for a greener Pakistan</p>
+            <PlantArt kind="tree" hue={10} className="mx-auto mt-2 h-20" />
+          </div>
         </div>
-        <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
-          {nav.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setPage(id)}
-              aria-current={page === id ? "page" : undefined}
-              className={cx(
-                "flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[13.5px] font-medium transition-colors",
-                page === id ? "bg-f600 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
-              )}
-            >
-              <Icon size={18} strokeWidth={2} /> {label}
-            </button>
-          ))}
-        </nav>
-        <div className="overflow-hidden rounded-2xl bg-f800 p-4">
-          <p className="font-bold">Go Green</p>
-          <p className="mt-0.5 text-xs text-white/75">Together for a greener Pakistan</p>
-          <PlantArt kind="tree" hue={10} className="mx-auto mt-2 h-20" />
-        </div>
+        <button
+          onClick={() => setOpen(!open)}
+          aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
+          aria-expanded={open}
+          title={(open ? "Collapse" : "Expand") + " sidebar (Ctrl+B)"}
+          className="absolute top-[26px] -right-3 grid h-6 w-6 cursor-pointer place-items-center rounded-full border border-line bg-white text-mute shadow-card transition-colors hover:text-f700"
+        >
+          <ChevronLeft size={14} className={cx("transition-transform duration-300", !open && "rotate-180")} />
+        </button>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

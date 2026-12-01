@@ -31,7 +31,7 @@ const tones = {
 export type Tone = keyof typeof tones;
 
 export function Badge({ tone = "green", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-l font-semibold", tones[tone])}>{children}</span>;
 }
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -64,7 +64,7 @@ export function Btn({ variant = "primary", className, ...p }: React.ButtonHTMLAt
 
 export function IconTile({ tone = "green", children }: { tone?: "green" | "amber" | "blue" | "red"; children: ReactNode }) {
   const t = { green: "bg-f100 text-f700", amber: "bg-amber-100 text-amber-700", blue: "bg-sky-100 text-sky-700", red: "bg-red-100 text-red-700" }[tone];
-  return <span className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-xl", t)}>{children}</span>;
+  return <span className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-full", t)}>{children}</span>;
 }
 
 /** Authored plant illustration (no stock photos needed). */
