@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --color-f950: #0a3320;
+  --color-f900: #0e4429;
+  --color-f800: #135a36;
+  --color-f700: #177a45;
+  --color-f600: #1e9a56;
+  --color-f200: #cfe8d6;
+  --color-f100: #e3f3e8;
+  --color-f50: #f1f9f3;
+  --color-canvas: #f2f5f1;
+  --color-ink: #13241a;
+  --color-mute: #5d6e63;
+  --color-line: #e2e8e2;
+  --shadow-card: 0 1px 2px rgb(19 36 26 / 0.04), 0 4px 14px -6px rgb(19 36 26 / 0.08);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none; /* desktop app: no accidental text drag */
+}
+input, select { user-select: text; }
+::selection { background: var(--color-f200); color: var(--color-f950); }
+:focus-visible { outline: 2px solid var(--color-f600); outline-offset: 2px; border-radius: 8px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* themed scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #c3d1c6 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #c3d1c6; border-radius: 8px; border: 2px solid var(--color-canvas); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.page { animation: rise 280ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } * { transition: none !important; } }
