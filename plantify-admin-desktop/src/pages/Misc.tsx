@@ -1,6 +1,6 @@
 import { Hammer } from "lucide-react";
 import { Card, PageHeader, rs } from "../ui";
-import { customers } from "../data";
+import { customers } from "../data/data";
 
 export function Customers() {
   return (

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { CheckCircle2, ImagePlus, Loader2, UploadCloud } from "lucide-react";
 import { Btn, Card, PageHeader, PlantArt } from "../ui";
-import { detectCatalog } from "../data";
+import { detectCatalog } from "../data/data";
 
 const related = [{ n: "Pothos", k: "round" as const }, { n: "Philodendron", k: "round" as const }, { n: "Spider Plant", k: "spike" as const }];
 

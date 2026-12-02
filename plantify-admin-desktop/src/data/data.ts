@@ -1,4 +1,4 @@
-import type { Tone } from "./ui";
+import type { Tone } from "../ui";
 
 export type Kind = "fan" | "round" | "spike" | "tree" | "lily";
 export type Plant = { id: number; name: string; price: number; stock: number; category: string; kind: Kind; hue: number };

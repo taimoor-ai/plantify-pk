@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Camera, Clock, Droplet, Droplets, Play, Square, Thermometer, Wifi, RefreshCw } from "lucide-react";
 import { Btn, Card, IconTile, PageHeader, PlantArt, Toggle, cx } from "../ui";
-import { zones as seed, Zone } from "../data";
+import { zones as seed, Zone } from "../data/data";
 
 export default function Irrigation() {
   const [auto, setAuto] = useState(true);

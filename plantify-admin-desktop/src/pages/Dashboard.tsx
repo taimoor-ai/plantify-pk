@@ -12,9 +12,9 @@ import {
 import { motion } from "framer-motion";
 
 import { Badge, Btn, Card, IconTile, PlantArt, rs } from "../ui";
-import { lastMonth, orders, statusTone, thisMonth } from "../data";
+import { lastMonth, orders, statusTone, thisMonth } from "../data/data";
 import AnimatedSelect from "../components/AnimatedSelect";
-
+import StatsCards from "../components/statsCard";
 // Animation Variants
 const containerVariants = {
   hidden: {},
@@ -181,59 +181,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
       </motion.header>
 
       {/* Statistics Cards */}
-      <motion.div
-        variants={containerVariants}
-        className="mb-5 grid grid-cols-4 gap-4"
-      >
-        {[
-          {
-            i: <TrendingUp size={30} />,
-            l: "Total Sales",
-            v: "Rs. 0.00",
-            d: "+0.00%",
-            t: "green" as const,
-          },
-          {
-            i: <ShoppingCart size={30} />,
-            l: "Total Orders",
-            v: "0000",
-            d: "+0.00%",
-            t: "amber" as const,
-          },
-          {
-            i: <Sprout size={30} />,
-            l: "Plants in Stock",
-            v: "0000",
-            d: "+0.00%",
-            t: "green" as const,
-          },
-          {
-            i: <Wifi size={30} color="green" />,
-            l: "Irrigation Status",
-            v: "Online",
-            d: "All systems OK",
-            t: "blue" as const,
-          },
-        ].map((s) => (
-          <motion.div
-            key={s.l}
-            variants={itemVariants}
-            whileHover={cardHover}
-            className="flex items-center gap-4 rounded-2xl border border-line bg-white p-5 shadow-card"
-          >
-            <IconTile tone={s.t}>{s.i}</IconTile>
-
-            <div>
-              <p className="text-xs text-mute">{s.l}</p>
-              <p className="num text-xl font-bold">{s.v}</p>
-              <p className="flex items-center gap-1 text-xs font-semibold text-f700">
-                {s.d.startsWith("+") && <ArrowUp size={12} strokeWidth={3} />}
-                {s.d}
-              </p>
-            </div>
-          </motion.div>
-        ))}
-      </motion.div>
+      <StatsCards />
 
       {/* Sales Overview and Irrigation Zones */}
       <motion.div
@@ -360,25 +308,24 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
           </ul>
         </Card>
 
-        <Card className="flex flex-col justify-between overflow-hidden !border-f900 !bg-f900 p-5 text-white">
-          <div>
+<Card className="flex flex-col justify-between overflow-hidden  !bg-[#E0F8C7] p-5 text-f900">          <div>
             <p className="text-xl leading-tight font-bold">
               Grow more.
               <br />
               Greener Pakistan.
             </p>
 
-            <p className="mt-2 text-sm text-white/75">
+            <p className="mt-2 text-sm  text-f900">
               Together we can make Pakistan greener and healthier.
             </p>
           </div>
 
           <div className="flex items-end justify-between">
             <Btn
-              className="bg-white !text-f900 hover:bg-f100"
+              className="bg-f100 !text-white hover:bg-f100"
               onClick={() => go("plants")}
             >
-              Browse plants
+              Learn More
             </Btn>
 
             <PlantArt kind="round" hue={15} className="h-24" />
