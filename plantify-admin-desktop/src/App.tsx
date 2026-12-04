@@ -43,7 +43,7 @@ type Id = (typeof nav)[number]["id"];
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
 /* ------------------------------------------------------------------ */
-/* One round icon button of the floating rail                          */
+/*                           */
 /*                                                                      */
 /* Glow + text-roll effect adapted from:                                */
 /* From Uiverse.io by Rauliqbal - https://uiverse.io/Rauliqbal/average-ladybug-82 */
