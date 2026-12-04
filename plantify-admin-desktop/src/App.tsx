@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   Bell,
   BarChart3,
@@ -6,6 +7,7 @@ import {
   ChevronDown,
   Droplets,
   LayoutDashboard,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -14,8 +16,9 @@ import {
   Sparkles,
   Sprout,
   Users,
+  type LucideIcon,
 } from "lucide-react";
-import { cx, PlantArt } from "./ui";
+import { cx } from "./ui";
 import Dashboard from "./pages/Dashboard";
 import Plants from "./pages/Plants";
 import Orders from "./pages/Orders";
@@ -37,25 +40,133 @@ const nav = [
 ] as const;
 type Id = (typeof nav)[number]["id"];
 
+const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
+
+/* ------------------------------------------------------------------ */
+/* One round icon button of the floating rail                          */
+/*                                                                      */
+/* Glow + text-roll effect adapted from:                                */
+/* From Uiverse.io by Rauliqbal - https://uiverse.io/Rauliqbal/average-ladybug-82 */
+/* MIT License, Copyright (c) Rauliqbal (Raul iqbal)                    */
+/* ------------------------------------------------------------------ */
+function RailButton({
+  icon: Icon,
+  label,
+  expanded,
+  active,
+  danger,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  expanded: boolean;
+  active?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="group relative">
+      {/* Glowing gradient pill behind the active item (slides between items) */}
+      {active && (
+        <motion.span
+          layoutId="rail-active"
+          transition={spring}
+          aria-hidden
+          className="absolute inset-0 rounded-full border border-emerald-300/40 bg-gradient-to-b from-green-500 to-green-600 shadow-[0px_4px_32px_0_rgba(34,197,94,.55)]"
+        />
+      )}
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        className={cx(
+          "relative z-10 flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full px-[11px] text-[13.5px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200/70",
+          active
+            ? "text-white"
+            : danger
+              ? "text-white/70 hover:bg-red-500/15 hover:text-red-300"
+              : "text-white/70 hover:bg-white/10 hover:text-white",
+        )}
+      >
+        {/* Icon: rolls up on hover and a copy rolls in from below */}
+        <span className="relative block h-[18px] w-[18px] shrink-0 overflow-hidden">
+          <Icon
+            size={18}
+            strokeWidth={2}
+            className="block duration-[1.125s] ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:-translate-y-7"
+          />
+          <Icon
+            size={18}
+            strokeWidth={2}
+            aria-hidden
+            className="absolute top-7 left-0 duration-[1.125s] ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:top-0"
+          />
+        </span>
+        {/* Label (visible when expanded): same text-roll effect */}
+        <span
+          className={cx(
+            "relative block h-5 overflow-hidden leading-5 transition-opacity duration-200",
+            expanded ? "opacity-100 delay-100" : "opacity-0",
+          )}
+        >
+          <span className="block duration-[1.125s] ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:-translate-y-7">
+            {label}
+          </span>
+          <span
+            aria-hidden
+            className="absolute top-7 left-0 duration-[1.125s] ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:top-0"
+          >
+            {label}
+          </span>
+        </span>
+      </button>
+
+      {/* Small tab that sticks out of the rail next to the active item */}
+      {active && !expanded && (
+        <motion.span
+          layoutId="rail-notch"
+          transition={spring}
+          aria-hidden
+          className="pointer-events-none absolute top-[10px] -right-[18px] h-5 w-[6px] rounded-r-full bg-f900"
+        />
+      )}
+
+      {/* Tooltip (only while the rail is collapsed) */}
+      {!expanded && (
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute top-1/2 left-full z-50 ml-[26px] -translate-x-1 -translate-y-1/2 rounded-lg bg-f900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg shadow-black/20 transition-all duration-150 group-focus-within:translate-x-0 group-focus-within:opacity-100 group-hover:translate-x-0 group-hover:opacity-100"
+        >
+          <span className="absolute top-1/2 -left-1 h-2 w-2 -translate-y-1/2 rotate-45 bg-f900" />
+          <span className="relative">{label}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState(() => {
+
+  // `expanded` = rail shows labels. Default is the compact icon-only rail.
+  const [expanded, setExpanded] = useState(() => {
     try {
-      return localStorage.getItem("sidebar") !== "closed";
+      return localStorage.getItem("sidebar-expanded") === "true";
     } catch {
-      return true;
+      return false;
     }
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem("sidebar", open ? "open" : "closed");
+      localStorage.setItem("sidebar-expanded", String(expanded));
     } catch {
       /* storage unavailable */
     }
-  }, [open]);
+  }, [expanded]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -66,7 +177,7 @@ export default function App() {
         search.current?.focus();
       } else if (key === "b") {
         e.preventDefault();
-        setOpen((o) => !o);
+        setExpanded((o) => !o);
       }
     };
     window.addEventListener("keydown", k);
@@ -91,96 +202,67 @@ export default function App() {
 
   return (
     <div className="flex h-full">
-      <aside
-        className="relative z-10 shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-        style={{ width: open ? 240 : 72 }}
-      >
-        <div className="flex h-full flex-col overflow-hidden bg-f900 px-3 py-5 text-white">
-          {/* Brand header: logo + collapse button (open) / logo as expand button (closed) */}
-          <div
-            className={cx(
-              "mb-6 flex h-10 items-center",
-              open ? "justify-between px-1.5" : "justify-center",
-            )}
-          >
-            {open ? (
-              <>
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-f600 shadow-lg shadow-black/20">
-                    <Sprout size={20} strokeWidth={2.2} />
-                  </span>
-                  <span className="text-xl font-extrabold tracking-tight whitespace-nowrap">
-                    Plantify
-                  </span>
-                </div>
-                <button
-                  onClick={() => setOpen(false)}
-                  aria-label="Collapse sidebar"
-                  title="Collapse sidebar (Ctrl+B)"
-                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-                >
-                  <PanelLeftClose size={18} />
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => setOpen(true)}
-                aria-label="Expand sidebar"
-                title="Expand sidebar (Ctrl+B)"
-                className="group grid h-10 w-10 cursor-pointer place-items-center rounded-xl bg-f600 shadow-lg shadow-black/20 transition-all hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-              >
-                <Sprout
-                  size={20}
-                  strokeWidth={2.2}
-                  className="group-hover:hidden"
-                />
-                <PanelLeftOpen size={19} className="hidden group-hover:block" />
-              </button>
-            )}
+      {/* Floating pill sidebar */}
+      <aside className="relative z-20 shrink-0 p-3">
+        <motion.div
+          initial={false}
+          animate={{ width: expanded ? 232 : 64 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="flex h-full flex-col rounded-[32px] bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
+        >
+          {/* Brand: logo is a fixed 40x40 box that can never shrink.
+              The name is taken out of the layout flow so it can't squeeze or overlap the logo. */}
+          <div className="relative mb-5 h-10 w-10 shrink-0 [@media(max-height:700px)]:mb-3">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-f600 shadow-lg shadow-black/25">
+              <Sprout size={20} strokeWidth={2.2} className="shrink-0" />
+            </span>
+            <span
+              aria-hidden={!expanded}
+              className={cx(
+                "pointer-events-none absolute top-1/2 left-[52px] -translate-y-1/2 text-xl font-extrabold tracking-tight whitespace-nowrap transition-opacity duration-200",
+                expanded ? "opacity-100 delay-100" : "opacity-0",
+              )}
+            >
+              Plantify
+            </span>
           </div>
 
-          <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
-            {nav.map(({ id, label, icon: Icon }) => (
-              <button
+          {/* Main navigation */}
+          <nav
+            className="flex shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-0.5"
+            aria-label="Main"
+          >
+            {nav.map(({ id, label, icon }) => (
+              <RailButton
                 key={id}
+                icon={icon}
+                label={label}
+                expanded={expanded}
+                active={page === id}
                 onClick={() => setPage(id)}
-                aria-current={page === id ? "page" : undefined}
-                aria-label={label}
-                title={open ? undefined : label}
-                className={cx(
-                  "flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-[15px] text-left text-[13.5px] font-medium whitespace-nowrap transition-colors",
-                  page === id
-                    ? "bg-f600 text-white"
-                    : "text-white/75 hover:bg-white/10 hover:text-white",
-                )}
-              >
-                <Icon size={18} strokeWidth={2} className="shrink-0" />
-                <span
-                  className={cx(
-                    "transition-opacity duration-200",
-                    open ? "opacity-100 delay-100" : "opacity-0",
-                  )}
-                >
-                  {label}
-                </span>
-              </button>
+              />
             ))}
           </nav>
 
-          <div
-            aria-hidden={!open}
-            className={cx(
-              "w-[216px] rounded-2xl bg-f800 p-4 transition-opacity duration-200",
-              open ? "opacity-100 delay-100" : "pointer-events-none opacity-0",
-            )}
-          >
-            <p className="font-bold">Go Green</p>
-            <p className="mt-0.5 text-xs text-white/75">
-              Together for a greener Pakistan
-            </p>
-            <PlantArt kind="tree" hue={10} className="mx-auto mt-2 h-20" />
+          {/* Utilities */}
+          <div className="mt-3 flex shrink-0 flex-col gap-1.5 border-t border-white/10 pt-3 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-0.5 [@media(max-height:700px)]:pt-2">
+            <RailButton
+              icon={expanded ? PanelLeftClose : PanelLeftOpen}
+              label={expanded ? "Collapse" : "Expand"}
+              expanded={expanded}
+              onClick={() => setExpanded((o) => !o)}
+            />
+            <RailButton
+              icon={LogOut}
+              label="Log out"
+              expanded={expanded}
+              danger
+              onClick={() => {
+                /* TODO: connect to your auth logout */
+              }}
+            />
           </div>
-        </div>
+        </motion.div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

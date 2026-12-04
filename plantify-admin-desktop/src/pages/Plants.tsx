@@ -1,14 +1,27 @@
-import { useMemo, useState } from "react";
-import { Download, Plus, Search, Tags, Upload, X } from "lucide-react";
-import { Badge, Btn, Card, PageHeader, PlantArt, rs } from "../ui";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Download,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+  Tags,
+  Upload,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Btn, Card, PageHeader } from "../ui";
 import { stockOf } from "../data/data";
 import { plants as seed } from "../data/plants";
 import { Plant } from "../types/plants";
 import AnimatedSelect from "../components/AnimatedSelect";
-import { AnimatePresence } from "framer-motion";
 import PlantCard from "../components/PlantCard";
+import PlantTable from "../components/PlantsTable";
+
 const cats = ["All Categories", "Indoor", "Outdoor", "Succulent", "Flowering"];
 const stockFilters = ["All", "In stock", "Low stock", "Out of stock"];
+
+type View = "grid" | "table";
 
 function newId() {
   try {
@@ -75,6 +88,21 @@ export default function Plants() {
   const [stock, setStock] = useState("All");
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState("");
+  const [view, setView] = useState<View>(() => {
+    try {
+      return localStorage.getItem("plants-view") === "table" ? "table" : "grid";
+    } catch {
+      return "grid";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("plants-view", view);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [view]);
 
   // Only active plants are part of the catalog
   const active = useMemo(() => list.filter((p) => p.isActive), [list]);
@@ -126,9 +154,11 @@ export default function Plants() {
     setErr("");
     setAdding(false);
   }
+
   const remove = (p: Plant) => setList((l) => l.filter((x) => x._id !== p._id));
   const edit = (p: Plant) => console.log("edit", p._id); // yahan modal ya route lagao
-  const view = (p: Plant) => console.log("view", p._id);
+  const viewPlant = (p: Plant) => console.log("view", p._id);
+
   const C = 2 * Math.PI * 52;
   const seg = (v: number) => (total > 0 ? (v / total) * C : 0);
 
@@ -192,7 +222,7 @@ export default function Plants() {
       )}
 
       <div className="grid grid-cols-[1fr_300px] items-start gap-5">
-        <div>
+        <div className="min-w-0">
           <div className="mb-4 flex gap-3">
             <label className="relative flex-1">
               <Search
@@ -216,6 +246,41 @@ export default function Plants() {
               defaultValue="All"
               onChange={setStock}
             />
+
+            {/* Grid / Table toggle */}
+            <div
+              role="group"
+              aria-label="Change view"
+              className="relative flex h-10 shrink-0 items-center rounded-xl border border-line bg-white p-1"
+            >
+              {(
+                [
+                  ["grid", "Grid view", LayoutGrid],
+                  ["table", "Table view", List],
+                ] as const
+              ).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setView(id)}
+                  aria-label={label}
+                  aria-pressed={view === id}
+                  title={label}
+                  className={`relative grid h-8 w-9 cursor-pointer place-items-center rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/40 ${
+                    view === id ? "text-white" : "text-mute hover:text-f900"
+                  }`}
+                >
+                  {view === id && (
+                    <motion.span
+                      layoutId="plants-view-pill"
+                      transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                      className="absolute inset-0 rounded-lg bg-f900 shadow-sm"
+                    />
+                  )}
+                  <Icon size={17} className="relative" />
+                </button>
+              ))}
+            </div>
           </div>
 
           {shown.length === 0 ? (
@@ -223,7 +288,7 @@ export default function Plants() {
               No plants match these filters. Clear the search or pick another
               category.
             </Card>
-          ) : (
+          ) : view === "grid" ? (
             <div className="grid grid-cols-2 gap-6">
               <AnimatePresence mode="popLayout">
                 {shown.map((p, i) => (
@@ -231,13 +296,20 @@ export default function Plants() {
                     key={p._id}
                     plant={p}
                     index={i}
-                    onView={view}
+                    onView={viewPlant}
                     onEdit={edit}
                     onDelete={remove}
                   />
                 ))}
               </AnimatePresence>
             </div>
+          ) : (
+            <PlantTable
+              plants={shown}
+              onView={viewPlant}
+              onEdit={edit}
+              onDelete={remove}
+            />
           )}
         </div>
 
