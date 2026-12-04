@@ -21,3 +21,21 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Tauri / Rust build artifacts
+src-tauri/target/
+
+# Node
+node_modules/
+
+# Frontend build
+dist/
+build/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
