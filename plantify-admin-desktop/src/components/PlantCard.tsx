@@ -86,7 +86,7 @@ export default function PlantCard({
         layout: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
       }}
       whileHover={{ y: -6 }}
-      className="group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-sm outline-none transition-[box-shadow,border-color] duration-300 hover:border-green-200 hover:shadow-xl hover:shadow-green-900/10 focus-visible:border-green-500 focus-visible:ring-4 focus-visible:ring-green-500/20 focus-within:border-green-400 focus-within:shadow-xl focus-within:shadow-green-900/10"
+      className="group relative flex flex-col overflow-hidden  rounded-3xl border border-line bg-white shadow-sm outline-none transition-[box-shadow,border-color] duration-300 hover:border-green-200 hover:shadow-xl hover:shadow-green-900/10 focus-visible:border-green-500 focus-visible:ring-4 focus-visible:ring-green-500/20 focus-within:border-green-400 focus-within:shadow-xl focus-within:shadow-green-900/10"
     >
       {/* Image */}
       <div className="relative m-2.5 mb-0 overflow-hidden bg-f50">

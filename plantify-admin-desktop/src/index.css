@@ -47,6 +47,9 @@ input, select, textarea, button {
 input, select, textarea {
   user-select: text;
 }
+.rugis-font {
+  font-family: "Rugis", sans-serif;
+}
 .campaign-art {
   position: relative;
   overflow: hidden;

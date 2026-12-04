@@ -5,7 +5,7 @@ export type Plant = { id: number; name: string; price: number; stock: number; ca
 
 export const plants: Plant[] = [
   { id: 1, name: "Areca Palm", price: 1200, stock: 48, category: "Indoor", kind: "fan", hue: 0 },
-  { id: 2, name: "Money Plant", price: 800, stock: 120, category: "Indoor", kind: "round", hue: 10 },
+  { id: 2, name: "Money Plant", price: 800, stock: 0, category: "Indoor", kind: "round", hue: 10 },
   { id: 3, name: "Ficus Benjamina", price: 1500, stock: 6, category: "Outdoor", kind: "tree", hue: -5 },
   { id: 4, name: "Snake Plant", price: 1000, stock: 64, category: "Succulent", kind: "spike", hue: 5 },
   { id: 5, name: "Peace Lily", price: 1300, stock: 0, category: "Flowering", kind: "lily", hue: 0 },
@@ -14,7 +14,7 @@ export const plants: Plant[] = [
   { id: 8, name: "Bamboo Palm", price: 1100, stock: 27, category: "Outdoor", kind: "fan", hue: -3 },
 ];
 export const stockOf = (n: number): { label: string; tone: Tone } =>
-  n === 0 ? { label: "Out of stock", tone: "red" } : n < 10 ? { label: "Low stock", tone: "amber" } : { label: "In stock", tone: "green" };
+  n === 0 ? { label: "OutOfStock", tone: "red" } : n < 10 ? { label: "LowStock", tone: "amber" } : { label: "Instock", tone: "green" };
 
 export type Status = "Confirmed" | "Pending" | "Dispatch" | "Delivered" | "Cancelled";
 export const statusTone: Record<Status, Tone> = { Confirmed: "green", Pending: "amber", Dispatch: "violet", Delivered: "blue", Cancelled: "red" };

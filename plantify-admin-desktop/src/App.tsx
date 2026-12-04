@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import plantifyLogo from "./assets/fonts/icons/logo2.png";
 import { motion } from "framer-motion";
 import {
   Bell,
@@ -25,6 +26,7 @@ import Orders from "./pages/Orders";
 import Irrigation from "./pages/Irrigation";
 import Detection from "./pages/Detection";
 import Settings from "./pages/Settings";
+import Auth from "./pages/Auth";
 import { Customers, Soon } from "./pages/Misc";
 
 const nav = [
@@ -42,13 +44,6 @@ type Id = (typeof nav)[number]["id"];
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
-/* ------------------------------------------------------------------ */
-/*                           */
-/*                                                                      */
-/* Glow + text-roll effect adapted from:                                */
-/* From Uiverse.io by Rauliqbal - https://uiverse.io/Rauliqbal/average-ladybug-82 */
-/* MIT License, Copyright (c) Rauliqbal (Raul iqbal)                    */
-/* ------------------------------------------------------------------ */
 function RailButton({
   icon: Icon,
   label,
@@ -66,7 +61,6 @@ function RailButton({
 }) {
   return (
     <div className="group relative">
-      {/* Glowing gradient pill behind the active item (slides between items) */}
       {active && (
         <motion.span
           layoutId="rail-active"
@@ -89,7 +83,6 @@ function RailButton({
               : "text-white/70 hover:bg-white/10 hover:text-white",
         )}
       >
-        {/* Icon: rolls up on hover and a copy rolls in from below */}
         <span className="relative block h-[18px] w-[18px] shrink-0 overflow-hidden">
           <Icon
             size={18}
@@ -103,7 +96,6 @@ function RailButton({
             className="absolute top-7 left-0 duration-[1.125s] ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:top-0"
           />
         </span>
-        {/* Label (visible when expanded): same text-roll effect */}
         <span
           className={cx(
             "relative block h-5 overflow-hidden leading-5 transition-opacity duration-200",
@@ -122,7 +114,6 @@ function RailButton({
         </span>
       </button>
 
-      {/* Small tab that sticks out of the rail next to the active item */}
       {active && !expanded && (
         <motion.span
           layoutId="rail-notch"
@@ -132,7 +123,6 @@ function RailButton({
         />
       )}
 
-      {/* Tooltip (only while the rail is collapsed) */}
       {!expanded && (
         <span
           role="tooltip"
@@ -147,11 +137,19 @@ function RailButton({
 }
 
 export default function App() {
+  // 1. Auth State check (refresh par bhi login rahega)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("plantify-auth") === "true";
+    } catch {
+      return false;
+    }
+  });
+
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
 
-  // `expanded` = rail shows labels. Default is the compact icon-only rail.
   const [expanded, setExpanded] = useState(() => {
     try {
       return localStorage.getItem("sidebar-expanded") === "true";
@@ -169,6 +167,8 @@ export default function App() {
   }, [expanded]);
 
   useEffect(() => {
+    if (!isAuthenticated) return; // Login se pehle shortcuts disable rahein
+
     const k = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
@@ -182,11 +182,36 @@ export default function App() {
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     main.current?.scrollTo(0, 0);
   }, [page]);
+
+  // 2. Login aur Logout handlers
+  const handleLogin = () => {
+    try {
+      localStorage.setItem("plantify-auth", "true");
+    } catch {
+      /* storage unavailable */
+    }
+    setIsAuthenticated(true);
+    setPage("dashboard");
+  };
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem("plantify-auth");
+    } catch {
+      /* storage unavailable */
+    }
+    setIsAuthenticated(false);
+  };
+
+  // 3. Guard: Agar user login nahi hai toh sirf Auth page dikhayein
+  if (!isAuthenticated) {
+    return <Auth onLogin={handleLogin} />;
+  }
 
   const view = {
     dashboard: <Dashboard go={(p) => setPage(p as Id)} />,
@@ -210,16 +235,19 @@ export default function App() {
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className="flex h-full flex-col rounded-[32px] bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
         >
-          {/* Brand: logo is a fixed 40x40 box that can never shrink.
-              The name is taken out of the layout flow so it can't squeeze or overlap the logo. */}
+          {/* Brand */}
           <div className="relative mb-5 h-10 w-10 shrink-0 [@media(max-height:700px)]:mb-3">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-f600 shadow-lg shadow-black/25">
-              <Sprout size={20} strokeWidth={2.2} className="shrink-0" />
+            <span className="grid h-10 w-10 place-items-center ">
+              <img
+                src={plantifyLogo}
+                alt="Plantify Logo"
+                className="h-10 w-10 object-contain"
+              />
             </span>
             <span
               aria-hidden={!expanded}
               className={cx(
-                "pointer-events-none absolute top-1/2 left-[52px] -translate-y-1/2 text-xl font-extrabold tracking-tight whitespace-nowrap transition-opacity duration-200",
+                "pointer-events-none absolute top-1/2 left-[52px] -translate-y-1/2 text-[28px] rugis-font font-extrabold tracking-tight whitespace-nowrap transition-opacity duration-200",
                 expanded ? "opacity-100 delay-100" : "opacity-0",
               )}
             >
@@ -229,7 +257,7 @@ export default function App() {
 
           {/* Main navigation */}
           <nav
-            className="flex shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-0.5"
+            className="flex mt-3 shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-1.5"
             aria-label="Main"
           >
             {nav.map(({ id, label, icon }) => (
@@ -257,9 +285,7 @@ export default function App() {
               label="Log out"
               expanded={expanded}
               danger
-              onClick={() => {
-                /* TODO: connect to your auth logout */
-              }}
+              onClick={handleLogout}
             />
           </div>
         </motion.div>

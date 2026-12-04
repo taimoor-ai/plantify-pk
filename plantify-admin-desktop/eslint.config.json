@@ -1,9 +1,0 @@
-import unusedImports from "eslint-plugin-unused-imports";
-
-// config array ke andar ek object:
-{
-  plugins: { "unused-imports": unusedImports },
-  rules: {
-    "unused-imports/no-unused-imports": "error",
-  },
-},
