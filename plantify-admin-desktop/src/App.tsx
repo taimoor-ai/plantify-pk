@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import plantifyLogo from "./assets/fonts/icons/logo2.png";
+import LogoutSnap from "./components/LogoutSnap";
+
 import { motion } from "framer-motion";
 import {
   Bell,
@@ -135,8 +137,7 @@ function RailButton({
     </div>
   );
 }
-
-export default function App() {
+export default function App({ onLogout }: { onLogout: () => void }) {
   // 1. Auth State check (refresh par bhi login rahega)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
@@ -145,7 +146,9 @@ export default function App() {
       return false;
     }
   });
-
+  // App ke andar, baaki hooks ke saath:
+const root = useRef<HTMLDivElement>(null);
+const [confirming, setConfirming] = useState(false);
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -199,14 +202,7 @@ export default function App() {
     setPage("dashboard");
   };
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem("plantify-auth");
-    } catch {
-      /* storage unavailable */
-    }
-    setIsAuthenticated(false);
-  };
+  
 
   // 3. Guard: Agar user login nahi hai toh sirf Auth page dikhayein
   if (!isAuthenticated) {
@@ -226,7 +222,9 @@ export default function App() {
   }[page];
 
   return (
-    <div className="flex h-full">
+    <>
+    <div ref={root} className="flex w-full h-full">
+      <div className="flex w-full h-full">
       {/* Floating pill sidebar */}
       <aside className="relative z-20 shrink-0 p-3">
         <motion.div
@@ -282,10 +280,11 @@ export default function App() {
             />
             <RailButton
               icon={LogOut}
+
               label="Log out"
               expanded={expanded}
               danger
-              onClick={handleLogout}
+            onClick={() => setConfirming(true)}
             />
           </div>
         </motion.div>
@@ -331,5 +330,13 @@ export default function App() {
         </main>
       </div>
     </div>
+    </div>
+    <LogoutSnap
+      open={confirming}
+      targetRef={root}
+      onClose={() => setConfirming(false)}
+      onDone={onLogout}
+    />
+  </>
   );
 }

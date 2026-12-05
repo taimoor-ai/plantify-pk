@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { Eye, EyeOff, Mail, User, type LucideIcon } from "lucide-react";
+import plantifyLogo from "../assets/fonts/icons/logo2.png";
 import "./Auth.css";
-
+import "../index.css"
 export interface LoginData {
-  username: string;
+  email: string;
   password: string;
 }
 
@@ -92,7 +93,7 @@ function Field({
 export default function Auth({ onLogin, onRegister }: AuthProps) {
   const [isRegister, setIsRegister] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [login, setLogin] = useState<LoginData>({ username: "", password: "" });
+  const [login, setLogin] = useState<LoginData>({ email: "", password: "" });
   const [reg, setReg] = useState<RegisterData>({
     username: "",
     email: "",
@@ -135,12 +136,12 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
   async function submitLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
-    const username = login.username.trim();
+    const email = login.email.trim();
     setBusy(true);
     try {
-      await onLogin?.({ username, password: login.password });
-      showToast(`Welcome back, ${username || "member"}. Signed in.`);
-      setLogin({ username: "", password: "" });
+      await onLogin?.({ email, password: login.password });
+      showToast(`Welcome back, ${email || "admin"}. Signed in to Plantify.`);
+      setLogin({ email: "", password: "" });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Sign in failed. Please try again.",
@@ -162,7 +163,7 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
         password: reg.password,
       });
       showToast(
-        `Account created for ${username || "new member"}. Switching to Sign In.`,
+        `Account created for ${username || "new admin"}. Switching to Sign In.`,
       );
       setReg({ username: "", email: "", password: "" });
       switchTimer.current = window.setTimeout(() => setIsRegister(false), 700);
@@ -185,19 +186,19 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
           {/* Sign in */}
           <section className="form-box login" aria-label="Sign in" ref={loginBox}>
             <span className="eyebrow anim" style={anim(0, 17)}>
-              Member Access
+              Admin Access
             </span>
             <h1 className="form-title anim" style={anim(1, 18)}>
               Sign In
             </h1>
             <form onSubmit={submitLogin}>
               <Field
-                id="loginUsername"
-                label="Username"
+                id="loginEmail"
+                label="email"
                 icon={User}
-                autoComplete="username"
-                value={login.username}
-                onChange={(username) => setLogin((s) => ({ ...s, username }))}
+                autoComplete="email"
+                value={login.email}
+                onChange={(email) => setLogin((s) => ({ ...s, email }))}
                 delays={anim(2, 19)}
               />
               <Field
@@ -233,17 +234,17 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
           </section>
 
           <aside className="info-content login" aria-hidden={isRegister}>
-            <span className="gold-badge anim" style={anim(0, 17)}>
-              Imperial Suite
+            <img src={plantifyLogo} alt="Plantify" className="brand-logo anim" style={anim(0, 17)} />
+            <span className="brand-badge anim" style={anim(0, 17)}>
+              Plantify Admin
             </span>
-            <h2 className="gold-heading anim" style={anim(1, 18)}>
+            <h2 className=" brand-heading  anim" style={anim(1, 18)}>
               Welcome
               <br />
               <em>Back!</em>
             </h2>
             <p className="info-copy anim" style={anim(2, 19)}>
-              We&apos;re delighted to have you with us again. Sign in to pick up
-              right where you left off.
+              Sign in to manage your plants, orders, irrigation and customers, right where you left off.
             </p>
           </aside>
 
@@ -254,7 +255,7 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
             ref={registerBox}
           >
             <span className="eyebrow anim" style={anim(17, 0)}>
-              New Membership
+              New Admin Account
             </span>
             <h1 className="form-title anim" style={anim(18, 1)}>
               Register
@@ -312,15 +313,15 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
           </section>
 
           <aside className="info-content register" aria-hidden={!isRegister}>
-            <span className="gold-badge anim" style={anim(17, 0)}>
-              Imperial Suite
+            <img src={plantifyLogo} alt="Plantify" className="brand-logo anim" style={anim(17, 0)} />
+            <span className="brand-badge anim" style={anim(17, 0)}>
+              Plantify Admin
             </span>
-            <h2 className="gold-heading anim" style={anim(18, 1)}>
+            <h2 className="brand-heading anim" style={anim(18, 1)}>
               <em>Welcome!</em>
             </h2>
             <p className="info-copy anim" style={anim(19, 2)}>
-              We&apos;re delighted to have you here. Create your account in
-              seconds and reach out anytime you need assistance.
+              Create your Plantify admin account in seconds and start growing your nursery business.
             </p>
           </aside>
         </main>
