@@ -137,6 +137,7 @@ function RailButton({
     </div>
   );
 }
+
 export default function App({ onLogout }: { onLogout: () => void }) {
   // 1. Auth State check (refresh par bhi login rahega)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -146,9 +147,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
       return false;
     }
   });
-  // App ke andar, baaki hooks ke saath:
-const root = useRef<HTMLDivElement>(null);
-const [confirming, setConfirming] = useState(false);
+
+  const root = useRef<HTMLDivElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -191,7 +192,7 @@ const [confirming, setConfirming] = useState(false);
     main.current?.scrollTo(0, 0);
   }, [page]);
 
-  // 2. Login aur Logout handlers
+  // 2. Login handler
   const handleLogin = () => {
     try {
       localStorage.setItem("plantify-auth", "true");
@@ -201,8 +202,6 @@ const [confirming, setConfirming] = useState(false);
     setIsAuthenticated(true);
     setPage("dashboard");
   };
-
-  
 
   // 3. Guard: Agar user login nahi hai toh sirf Auth page dikhayein
   if (!isAuthenticated) {
@@ -223,120 +222,126 @@ const [confirming, setConfirming] = useState(false);
 
   return (
     <>
-    <div ref={root} className="flex w-full h-full">
-      <div className="flex w-full h-full">
-      {/* Floating pill sidebar */}
-      <aside className="relative z-20 shrink-0 p-3">
-        <motion.div
-          initial={false}
-          animate={{ width: expanded ? 232 : 64 }}
-          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="flex h-full flex-col rounded-[32px] bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
-        >
-          {/* Brand */}
-          <div className="relative mb-5 h-10 w-10 shrink-0 [@media(max-height:700px)]:mb-3">
-            <span className="grid h-10 w-10 place-items-center ">
-              <img
-                src={plantifyLogo}
-                alt="Plantify Logo"
-                className="h-10 w-10 object-contain"
-              />
-            </span>
-            <span
-              aria-hidden={!expanded}
-              className={cx(
-                "pointer-events-none absolute top-1/2 left-[52px] -translate-y-1/2 text-[28px] rugis-font font-extrabold tracking-tight whitespace-nowrap transition-opacity duration-200",
-                expanded ? "opacity-100 delay-100" : "opacity-0",
-              )}
+      {/* App shell is pinned to the viewport height, so the sidebar never changes size */}
+      <div ref={root} className="h-screen w-full  overflow-hidden">
+        <div className="flex h-full w-full">
+          {/* Floating pill sidebar */}
+          <aside className="relative z-20 h-full shrink-0 p-3">
+            <motion.div
+              initial={false}
+              animate={{ width: expanded ? 232 : 64 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="flex h-full flex-col rounded-[32px] bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
             >
-              Plantify
-            </span>
-          </div>
-
-          {/* Main navigation */}
-          <nav
-            className="flex mt-3 shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-1.5"
-            aria-label="Main"
-          >
-            {nav.map(({ id, label, icon }) => (
-              <RailButton
-                key={id}
-                icon={icon}
-                label={label}
-                expanded={expanded}
-                active={page === id}
-                onClick={() => setPage(id)}
-              />
-            ))}
-          </nav>
-
-          {/* Utilities */}
-          <div className="mt-3 flex shrink-0 flex-col gap-1.5 border-t border-white/10 pt-3 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-0.5 [@media(max-height:700px)]:pt-2">
-            <RailButton
-              icon={expanded ? PanelLeftClose : PanelLeftOpen}
-              label={expanded ? "Collapse" : "Expand"}
-              expanded={expanded}
-              onClick={() => setExpanded((o) => !o)}
-            />
-            <RailButton
-              icon={LogOut}
-
-              label="Log out"
-              expanded={expanded}
-              danger
-            onClick={() => setConfirming(true)}
-            />
-          </div>
-        </motion.div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-16 shrink-0 items-center gap-4 border-b border-line bg-white px-7">
-          <label className="relative w-80">
-            <Search
-              size={16}
-              className="absolute top-1/2 left-3 -translate-y-1/2 text-mute"
-            />
-            <input
-              ref={search}
-              placeholder="Search anything…  (Ctrl + K)"
-              className="h-10 w-full rounded-xl border border-line bg-canvas pr-3 pl-9 text-sm outline-none placeholder:text-mute focus:border-f600 focus:bg-white"
-            />
-          </label>
-          <div className="ml-auto flex items-center gap-4">
-            <button
-              aria-label="Notifications"
-              className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-xl hover:bg-f50"
-            >
-              <Bell size={19} />
-              <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </button>
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-f100 font-bold text-f800">
-                TA
-              </span>
-              <div className="leading-tight">
-                <p className="text-sm font-semibold">Taimoor Arshad</p>
-                <p className="text-xs text-mute">Administrator</p>
+              {/* Brand */}
+              <div className="relative mb-5 h-10 w-10 shrink-0 [@media(max-height:700px)]:mb-3">
+                <span className="grid h-10 w-10 place-items-center">
+                  <img
+                    src={plantifyLogo}
+                    alt="Plantify Logo"
+                    className="h-10 w-10 object-contain"
+                  />
+                </span>
+                <span
+                  aria-hidden={!expanded}
+                  className={cx(
+                    "pointer-events-none absolute top-1/2 left-[52px] -translate-y-1/2 text-[28px] rugis-font font-extrabold tracking-tight whitespace-nowrap transition-opacity duration-200",
+                    expanded ? "opacity-100 delay-100" : "opacity-0",
+                  )}
+                >
+                  Plantify
+                </span>
               </div>
-              <ChevronDown size={16} className="text-mute" />
+
+              {/* Main navigation */}
+              <nav
+                className="mt-3 flex shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-1.5"
+                aria-label="Main"
+              >
+                {nav.map(({ id, label, icon }) => (
+                  <RailButton
+                    key={id}
+                    icon={icon}
+                    label={label}
+                    expanded={expanded}
+                    active={page === id}
+                    onClick={() => setPage(id)}
+                  />
+                ))}
+              </nav>
+
+              {/* Utilities */}
+              <div className="mt-3 flex shrink-0 flex-col gap-1.5 border-t border-white/10 pt-3 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-0.5 [@media(max-height:700px)]:pt-2">
+                <RailButton
+                  icon={expanded ? PanelLeftClose : PanelLeftOpen}
+                  label={expanded ? "Collapse" : "Expand"}
+                  expanded={expanded}
+                  onClick={() => setExpanded((o) => !o)}
+                />
+                <RailButton
+                  icon={LogOut}
+                  label="Log out"
+                  expanded={expanded}
+                  danger
+                  onClick={() => setConfirming(true)}
+                />
+              </div>
+            </motion.div>
+          </aside>
+
+          {/* Right column: min-h-0 lets it shrink so only <main> scrolls */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex h-16 shrink-0 items-center gap-4 border-b border-line bg-white px-7">
+              <label className="relative w-80">
+                <Search
+                  size={16}
+                  className="absolute top-1/2 left-3 -translate-y-1/2 text-mute"
+                />
+                <input
+                  ref={search}
+                  placeholder="Search anything…  (Ctrl + K)"
+                  className="h-10 w-full rounded-xl border border-line bg-canvas pr-3 pl-9 text-sm outline-none placeholder:text-mute focus:border-f600 focus:bg-white"
+                />
+              </label>
+              <div className="ml-auto flex items-center gap-4">
+                <button
+                  aria-label="Notifications"
+                  className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-xl hover:bg-f50"
+                >
+                  <Bell size={19} />
+                  <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+                </button>
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-f100 font-bold text-f800">
+                    TA
+                  </span>
+                  <div className="leading-tight">
+                    <p className="text-sm font-semibold">Taimoor Arshad</p>
+                    <p className="text-xs text-mute">Administrator</p>
+                  </div>
+                  <ChevronDown size={16} className="text-mute" />
+                </div>
+              </div>
             </div>
+
+            <main
+              ref={main}
+              className="min-h-0 flex-1 overflow-y-auto px-7 py-6"
+            >
+              <div key={page} className="page mx-auto max-w-[1280px]">
+                {view}
+              </div>
+            </main>
           </div>
         </div>
-        <main ref={main} className="flex-1 overflow-y-auto px-7 py-6">
-          <div key={page} className="page mx-auto max-w-[1280px]">
-            {view}
-          </div>
-        </main>
       </div>
-    </div>
-    </div>
-    <LogoutSnap
-      open={confirming}
-      targetRef={root}
-      onClose={() => setConfirming(false)}
-      onDone={onLogout}
-    />
-  </>
+
+      <LogoutSnap
+        open={confirming}
+        targetRef={root}
+        onClose={() => setConfirming(false)}
+        onDone={onLogout}
+      />
+    </>
   );
 }
