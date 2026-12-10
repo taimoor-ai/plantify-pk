@@ -46,6 +46,10 @@ type Id = (typeof nav)[number]["id"];
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
+/* ---------- Neumorphic tokens (base surface #e4ebe6) ---------- */
+const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
+const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
+
 function RailButton({
   icon: Icon,
   label,
@@ -77,7 +81,7 @@ function RailButton({
         aria-label={label}
         aria-current={active ? "page" : undefined}
         className={cx(
-          "relative z-10 flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full px-[11px] text-[13.5px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200/70",
+          "relative z-10 flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full px-[11px] text-[13.5px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
           active
             ? "text-white"
             : danger
@@ -223,7 +227,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
   return (
     <>
       {/* App shell is pinned to the viewport height, so the sidebar never changes size */}
-      <div ref={root} className="h-screen w-full  overflow-hidden">
+      <div ref={root} className="h-screen w-full overflow-hidden bg-[#e4ebe6]">
         <div className="flex h-full w-full">
           {/* Floating pill sidebar */}
           <aside className="relative z-20 h-full shrink-0 p-3">
@@ -291,32 +295,51 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
           {/* Right column: min-h-0 lets it shrink so only <main> scrolls */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex h-16 shrink-0 items-center gap-4 border-b border-line bg-white px-7">
+            <div className="flex h-20 shrink-0 items-center gap-4 px-6 pt-1">
               <label className="relative w-80">
                 <Search
                   size={16}
-                  className="absolute top-1/2 left-3 -translate-y-1/2 text-mute"
+                  className="absolute top-1/2 left-4 -translate-y-1/2 text-mute"
                 />
                 <input
                   ref={search}
                   placeholder="Search anything…  (Ctrl + K)"
-                  className="h-10 w-full rounded-xl border border-line bg-canvas pr-3 pl-9 text-sm outline-none placeholder:text-mute focus:border-f600 focus:bg-white"
+                  className={cx(
+                    "h-11 w-full rounded-2xl bg-[#e4ebe6] pr-4 pl-11 text-sm text-f900 outline-none transition-shadow placeholder:text-mute",
+                    insetSm,
+                    "focus:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff,0_0_0_2px_rgba(30,154,86,.45)]",
+                  )}
                 />
               </label>
-              <div className="ml-auto flex items-center gap-4">
+              <div className="ml-auto flex items-center gap-5">
                 <button
                   aria-label="Notifications"
-                  className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-xl hover:bg-f50"
+                  className={cx(
+                    "relative grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-[#e4ebe6] text-f900 transition-all hover:text-f600",
+                    raisedSm,
+                    "active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]",
+                    "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+                  )}
                 >
                   <Bell size={19} />
-                  <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+                  <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#e4ebe6]" />
                 </button>
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-f100 font-bold text-f800">
+                <div
+                  className={cx(
+                    "flex items-center gap-3 rounded-full bg-[#e4ebe6] py-1.5 pr-4 pl-1.5",
+                    raisedSm,
+                  )}
+                >
+                  <span
+                    className={cx(
+                      "grid h-10 w-10 place-items-center rounded-full bg-[#e4ebe6] font-bold text-f800",
+                      insetSm,
+                    )}
+                  >
                     TA
                   </span>
                   <div className="leading-tight">
-                    <p className="text-sm font-semibold">Taimoor Arshad</p>
+                    <p className="text-sm font-semibold text-f900">Taimoor Arshad</p>
                     <p className="text-xs text-mute">Administrator</p>
                   </div>
                   <ChevronDown size={16} className="text-mute" />
@@ -324,9 +347,10 @@ export default function App({ onLogout }: { onLogout: () => void }) {
               </div>
             </div>
 
+            {/* Pages carry their own padding and surface, so keep this tight */}
             <main
               ref={main}
-              className="min-h-0 flex-1 overflow-y-auto px-7 py-6"
+              className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-4"
             >
               <div key={page} className="page mx-auto max-w-[1280px]">
                 {view}
