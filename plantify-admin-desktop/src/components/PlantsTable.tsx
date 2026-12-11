@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
@@ -9,7 +9,7 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react";
-import { Badge, Card, PlantArt, rs } from "../ui";
+import { Badge, PlantArt, cx, rs } from "../ui";
 import { stockOf } from "../data/data";
 import { Plant } from "../types/plants";
 
@@ -30,6 +30,13 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "price", label: "Price" },
   { key: "stock", label: "Stock" },
 ];
+
+/* ---------- Neumorphic tokens (base surface #e4ebe6) ---------- */
+const raised = "shadow-[9px_9px_20px_#b8c4bc,-9px_-9px_20px_#ffffff]";
+const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
+const raisedXs = "shadow-[3px_3px_6px_#b8c4bc,-3px_-3px_6px_#ffffff]";
+const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
+const pressed = "active:shadow-[inset_3px_3px_6px_#b8c4bc,inset_-3px_-3px_6px_#ffffff]";
 
 export default function PlantTable({
   plants,
@@ -61,14 +68,14 @@ export default function PlantTable({
   const actions = { onView, onEdit, onDelete };
 
   return (
-    <Card className="overflow-hidden">
+    <section className={cx("overflow-hidden rounded-[28px] bg-[#e4ebe6]", raised)}>
       {/* Mobile / small tablet: sort bar + cards */}
       <div className="md:hidden">
         <MobileSortBar sort={sort} onToggle={toggleSort} onClear={() => setSort(null)} />
         {rows.length === 0 ? (
           <EmptyState />
         ) : (
-          <ul className="divide-y divide-line/70">
+          <ul className="space-y-4 p-4">
             <AnimatePresence initial>
               {rows.map((p, i) => (
                 <PlantCardRow key={p._id} plant={p} index={i} {...actions} />
@@ -79,10 +86,10 @@ export default function PlantTable({
       </div>
 
       {/* md and up: table */}
-      <div className="hidden md:block">
+      <div className="hidden p-3 md:block">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
-            <thead className="border-b border-line bg-f50">
+            <thead className="border-b border-[#cdd8d0]">
               <tr>
                 <Th k="name" sort={sort} onSort={toggleSort}>
                   Plant
@@ -124,13 +131,13 @@ export default function PlantTable({
                         },
                       }}
                       exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                      className="group border-b border-line/70 transition-colors last:border-0 hover:bg-green-50/60 focus-within:bg-green-50/60"
+                      className="group border-b border-[#cdd8d0] transition-colors last:border-0 focus-within:bg-white/40 hover:bg-white/40"
                     >
                       <td className="max-w-[260px] px-4 py-3">
                         <div className="flex items-center gap-3">
                           <Thumb plant={p} />
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-ink">
+                            <p className="truncate font-semibold text-f900">
                               {p.name}
                             </p>
                             <PlantSubtitle plant={p} />
@@ -147,10 +154,10 @@ export default function PlantTable({
                       <td className="num px-4 py-3 text-right font-semibold whitespace-nowrap text-f900">
                         {p.isSellable ? rs(p.price) : "Not for sale"}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap text-ink">
+                      <td className="px-4 py-3 text-right whitespace-nowrap text-f900">
                         <span className="num">{p.stock} pcs</span>
                         {/* status badge folds into the stock cell when its column is hidden */}
-                        <div className="mt-1  flex justify-end lg:hidden">
+                        <div className="mt-1 flex justify-end lg:hidden">
                           <Badge tone={s.tone}>{s.label}</Badge>
                         </div>
                       </td>
@@ -158,7 +165,7 @@ export default function PlantTable({
                         <Badge tone={s.tone}>{s.label}</Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-2.5">
                           <RowBtn label="View details" onClick={() => onView?.(p)}>
                             <Eye size={16} />
                           </RowBtn>
@@ -184,11 +191,17 @@ export default function PlantTable({
         {rows.length === 0 && <EmptyState />}
       </div>
 
-      <div className="border-t border-line bg-f50/60 px-4 py-2.5 text-xs text-mute">
-        Showing <b className="num text-ink">{rows.length}</b>{" "}
+      {/* Footer: sunken strip */}
+      <div
+        className={cx(
+          "mx-4 mb-4 rounded-2xl bg-[#e4ebe6] px-4 py-2.5 text-xs text-mute",
+          insetSm,
+        )}
+      >
+        Showing <b className="num text-f900">{rows.length}</b>{" "}
         {rows.length === 1 ? "plant" : "plants"}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -204,7 +217,7 @@ function Th({
   k?: SortKey;
   sort?: SortState;
   onSort?: (k: SortKey) => void;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
 }) {
   const active = !!k && sort?.key === k;
@@ -231,7 +244,7 @@ function Th({
             size={13}
             className={
               active
-                ? "text-green-700"
+                ? "text-f600 drop-shadow-[0_0_4px_rgba(30,154,86,.5)]"
                 : "opacity-40 transition-opacity group-hover:opacity-100"
             }
           />
@@ -255,13 +268,16 @@ function MobileSortBar({
   onClear: () => void;
 }) {
   return (
-    <div className="border-b border-line bg-f50 px-3 py-2.5">
+    <div className="p-4 pb-0">
       <div
         role="group"
         aria-label="Sort plants"
-        className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={cx(
+          "flex items-center gap-2 overflow-x-auto rounded-2xl bg-[#e4ebe6] p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          insetSm,
+        )}
       >
-        <span className="shrink-0 text-xs font-medium text-mute">Sort by</span>
+        <span className="shrink-0 pl-2 text-xs font-medium text-mute">Sort by</span>
         {SORT_OPTIONS.map(({ key, label }) => {
           const active = sort?.key === key;
           const Icon = !active ? null : sort!.dir === "asc" ? ArrowUp : ArrowDown;
@@ -271,11 +287,10 @@ function MobileSortBar({
               type="button"
               onClick={() => onToggle(key)}
               aria-pressed={active}
-              className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/40 ${
-                active
-                  ? "border-green-700 bg-green-700 text-white"
-                  : "border-line bg-white text-mute hover:border-green-200 hover:text-green-700"
-              }`}
+              className={cx(
+                "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#e4ebe6] px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+                active ? cx("text-f600", raisedXs) : "text-mute hover:text-f700",
+              )}
             >
               {label}
               {Icon && <Icon size={12} />}
@@ -286,7 +301,7 @@ function MobileSortBar({
           <button
             type="button"
             onClick={onClear}
-            className="shrink-0 cursor-pointer px-1 text-xs text-mute underline-offset-2 hover:text-green-700 hover:underline"
+            className="shrink-0 cursor-pointer px-2 text-xs text-mute underline-offset-2 hover:text-f700 hover:underline"
           >
             Clear
           </button>
@@ -316,13 +331,13 @@ function PlantCardRow({
         transition: { duration: 0.3, delay: Math.min(i, 8) * 0.03 },
       }}
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
-      className="p-3.5 sm:p-4"
+      className={cx("rounded-3xl bg-[#e4ebe6] p-4", raisedSm)}
     >
       <div className="flex items-start gap-3">
         <Thumb plant={p} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 font-semibold leading-snug text-ink">
+            <p className="min-w-0 leading-snug font-semibold text-f900">
               {p.name}
             </p>
             <div className="shrink-0">
@@ -334,20 +349,20 @@ function PlantCardRow({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-line/70 ring-1 ring-line/70">
-        <div className="bg-white px-3 py-2">
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className={cx("rounded-2xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
           <p className="text-[11px] text-mute">Price</p>
           <p className="num text-sm font-semibold text-f900">
             {p.isSellable ? rs(p.price) : "Not for sale"}
           </p>
         </div>
-        <div className="bg-white px-3 py-2">
+        <div className={cx("rounded-2xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
           <p className="text-[11px] text-mute">Stock</p>
-          <p className="num text-sm font-semibold text-ink">{p.stock} pcs</p>
+          <p className="num text-sm font-semibold text-f900">{p.stock} pcs</p>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-3 gap-3">
         <ActionBtn label="View" onClick={() => onView?.(p)}>
           <Eye size={15} />
         </ActionBtn>
@@ -383,11 +398,16 @@ function PlantSubtitle({ plant }: { plant: Plant }) {
 
 function EmptyState() {
   return (
-    <div className="grid place-items-center gap-2 px-4 py-14 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-f50 text-green-700 ring-1 ring-line">
+    <div className="grid place-items-center gap-3 px-4 py-14 text-center">
+      <span
+        className={cx(
+          "grid h-14 w-14 place-items-center rounded-full bg-[#e4ebe6] text-f600",
+          raisedSm,
+        )}
+      >
         <Sprout size={22} />
       </span>
-      <p className="font-semibold text-ink">No plants to show</p>
+      <p className="font-semibold text-f900">No plants to show</p>
       <p className="max-w-xs text-sm text-mute">
         Try changing your search or filters, or add a new plant.
       </p>
@@ -401,21 +421,27 @@ function Thumb({ plant, size = "md" }: { plant: Plant; size?: "md" | "lg" }) {
   const dim = size === "lg" ? "h-16 w-16 sm:h-[72px] sm:w-[72px]" : "h-11 w-11";
   return (
     <div
-      className={`${dim} shrink-0 overflow-hidden rounded-xl bg-f50 ring-1 ring-line`}
-    >
-      {img && !failed ? (
-        <img
-          src={img}
-          alt={plant.name}
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="grid h-full w-full place-items-center">
-          <PlantArt kind="round" hue={0} className="h-9" />
-        </div>
+      className={cx(
+        dim,
+        "shrink-0 overflow-hidden rounded-2xl bg-[#e4ebe6] p-[3px]",
+        insetSm,
       )}
+    >
+      <div className="h-full w-full overflow-hidden rounded-[13px]">
+        {img && !failed ? (
+          <img
+            src={img}
+            alt={plant.name}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center">
+            <PlantArt kind="round" hue={0} className="h-9" />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -426,7 +452,7 @@ function RowBtn({
   onClick,
   danger,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   label: string;
   onClick?: () => void;
   danger?: boolean;
@@ -437,11 +463,12 @@ function RowBtn({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-9 w-9 cursor-pointer place-items-center rounded-lg border border-transparent text-gray-500 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/40 ${
-        danger
-          ? "hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-          : "hover:border-green-200 hover:bg-green-50 hover:text-green-700"
-      }`}
+      className={cx(
+        "grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-[#e4ebe6] text-mute transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+        raisedXs,
+        pressed,
+        danger ? "hover:text-red-500" : "hover:text-f600",
+      )}
     >
       {children}
     </button>
@@ -455,7 +482,7 @@ function ActionBtn({
   onClick,
   danger,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   label: string;
   onClick?: () => void;
   danger?: boolean;
@@ -464,11 +491,12 @@ function ActionBtn({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/40 ${
-        danger
-          ? "border-red-200 text-red-600 hover:bg-red-50"
-          : "border-line text-ink hover:border-green-200 hover:bg-green-50 hover:text-green-700"
-      }`}
+      className={cx(
+        "inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#e4ebe6] text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+        raisedXs,
+        pressed,
+        danger ? "text-red-600 hover:text-red-500" : "text-f800 hover:text-f600",
+      )}
     >
       {children}
       {label}

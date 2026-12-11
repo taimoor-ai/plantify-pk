@@ -120,10 +120,12 @@ export default function Settings() {
         }
       />
 
-      {/* Tabs: sunken track, raised sliding pill */}
+      {/* Sticky tab bar: stays put while the page content scrolls underneath */}
+      <div className="sticky top-0 z-30 -mx-7 mb-2 bg-[#e4ebe6] px-7 pt-2 pb-5">
+      {/* Tabs: sunken track, green sliding pill (same green as the sidebar) */}
       <div
         role="tablist"
-        className={cx("mb-7 flex w-full gap-1 overflow-x-auto rounded-[22px] bg-[#e4ebe6] p-1.5", inset)}
+        className={cx("flex w-full flex-wrap gap-1 rounded-[22px] bg-[#e4ebe6] p-1.5", inset)}
       >
         {tabs.map((t) => (
           <button
@@ -133,7 +135,7 @@ export default function Settings() {
             onClick={() => setTab(t)}
             className={cx(
               "relative shrink-0 cursor-pointer rounded-2xl px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
-              tab === t ? "text-f700" : "text-mute hover:text-f800",
+              tab === t ? "text-white" : "text-mute hover:text-f800",
             )}
           >
             {tab === t && (
@@ -141,12 +143,13 @@ export default function Settings() {
                 layoutId="neu-tab"
                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 aria-hidden
-                className={cx("absolute inset-0 rounded-2xl bg-[#e4ebe6]", raisedSm)}
+                className="absolute inset-0 rounded-2xl border border-emerald-300/40 bg-gradient-to-b from-green-500 to-green-600 shadow-[0px_4px_18px_0_rgba(34,197,94,.55)]"
               />
             )}
             <span className="relative">{t}</span>
           </button>
         ))}
+      </div>
       </div>
 
       {tab !== "General" ? (
