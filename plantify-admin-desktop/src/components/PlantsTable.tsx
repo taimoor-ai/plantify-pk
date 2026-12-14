@@ -50,8 +50,12 @@ export default function PlantTable({
     if (!sort) return plants;
     const m = sort.dir === "asc" ? 1 : -1;
     return [...plants].sort((a, b) => {
-      const x = a[sort.key];
-      const y = b[sort.key];
+      const rank = { out: 0, low: 1, in: 2 } as const;
+      // stock sorts by quantity when the API sends it, otherwise by status; a missing price counts as 0
+      const val = (p: Plant) =>
+        sort.key === "stock" ? p.stock ?? rank[stockOf(p).level] : sort.key === "price" ? p.price ?? 0 : p[sort.key];
+      const x = val(a);
+      const y = val(b);
       if (typeof x === "number" && typeof y === "number") return (x - y) * m;
       return String(x).localeCompare(String(y)) * m;
     });
@@ -117,7 +121,7 @@ export default function PlantTable({
             <tbody>
               <AnimatePresence initial>
                 {rows.map((p, i) => {
-                  const s = stockOf(p.stock);
+                  const s = stockOf(p);
                   return (
                     <motion.tr
                       key={p._id}
@@ -152,10 +156,10 @@ export default function PlantTable({
                         {p.category}
                       </td>
                       <td className="num px-4 py-3 text-right font-semibold whitespace-nowrap text-f900">
-                        {p.isSellable ? rs(p.price) : "Not for sale"}
+                        {p.isSellable ? rs(p.price ?? 0) : "Not for sale"}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap text-f900">
-                        <span className="num">{p.stock} pcs</span>
+                        {p.stock !== undefined && <span className="num">{p.stock} pcs</span>}
                         {/* status badge folds into the stock cell when its column is hidden */}
                         <div className="mt-1 flex justify-end lg:hidden">
                           <Badge tone={s.tone}>{s.label}</Badge>
@@ -320,7 +324,7 @@ function PlantCardRow({
   onEdit,
   onDelete,
 }: { plant: Plant; index: number } & Omit<PlantTableProps, "plants">) {
-  const s = stockOf(p.stock);
+  const s = stockOf(p);
   return (
     <motion.li
       layout="position"
@@ -353,12 +357,12 @@ function PlantCardRow({
         <div className={cx("rounded-2xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
           <p className="text-[11px] text-mute">Price</p>
           <p className="num text-sm font-semibold text-f900">
-            {p.isSellable ? rs(p.price) : "Not for sale"}
+            {p.isSellable ? rs(p.price ?? 0) : "Not for sale"}
           </p>
         </div>
         <div className={cx("rounded-2xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
           <p className="text-[11px] text-mute">Stock</p>
-          <p className="num text-sm font-semibold text-f900">{p.stock} pcs</p>
+          <p className="num text-sm font-semibold text-f900">{p.stock !== undefined ? `${p.stock} pcs` : s.label}</p>
         </div>
       </div>
 

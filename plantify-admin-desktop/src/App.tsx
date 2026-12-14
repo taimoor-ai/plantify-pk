@@ -28,7 +28,6 @@ import Orders from "./pages/Orders";
 import Irrigation from "./pages/Irrigation";
 import Detection from "./pages/Detection";
 import Settings from "./pages/Settings";
-import Auth from "./pages/Auth";
 import { Customers, Soon } from "./pages/Misc";
 
 const nav = [
@@ -48,7 +47,8 @@ const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
 /* ---------- Neumorphic tokens (base surface #e4ebe6) ---------- */
 const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
-const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
+const insetSm =
+  "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 function RailButton({
   icon: Icon,
@@ -143,15 +143,6 @@ function RailButton({
 }
 
 export default function App({ onLogout }: { onLogout: () => void }) {
-  // 1. Auth State check (refresh par bhi login rahega)
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("plantify-auth") === "true";
-    } catch {
-      return false;
-    }
-  });
-
   const root = useRef<HTMLDivElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [page, setPage] = useState<Id>("dashboard");
@@ -175,8 +166,6 @@ export default function App({ onLogout }: { onLogout: () => void }) {
   }, [expanded]);
 
   useEffect(() => {
-    if (!isAuthenticated) return; // Login se pehle shortcuts disable rahein
-
     const k = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
@@ -190,27 +179,11 @@ export default function App({ onLogout }: { onLogout: () => void }) {
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     main.current?.scrollTo(0, 0);
   }, [page]);
-
-  // 2. Login handler
-  const handleLogin = () => {
-    try {
-      localStorage.setItem("plantify-auth", "true");
-    } catch {
-      /* storage unavailable */
-    }
-    setIsAuthenticated(true);
-    setPage("dashboard");
-  };
-
-  // 3. Guard: Agar user login nahi hai toh sirf Auth page dikhayein
-  if (!isAuthenticated) {
-    return <Auth onLogin={handleLogin} />;
-  }
 
   const view = {
     dashboard: <Dashboard go={(p) => setPage(p as Id)} />,
@@ -339,7 +312,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                     TA
                   </span>
                   <div className="leading-tight">
-                    <p className="text-sm font-semibold text-f900">Taimoor Arshad</p>
+                    <p className="text-sm font-semibold text-f900">
+                      Taimoor Arshad
+                    </p>
                     <p className="text-xs text-mute">Administrator</p>
                   </div>
                   <ChevronDown size={16} className="text-mute" />

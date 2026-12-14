@@ -63,9 +63,7 @@ export default function PlantCard({
   const [imgFailed, setImgFailed] = useState(false);
 
   const isWished = wished ?? localWish;
-  const label = stockOf(plant.stock).label;
-  const status: Status =
-    plant.stock === 0 ? "out" : plant.stock < 10 ? "low" : "in";
+  const { label, level: status } = stockOf(plant) as { label: string; level: Status };
   const st = statusStyle[status];
   const img = plant.images[0];
   const showImg = !!img && !imgFailed;
@@ -189,7 +187,7 @@ export default function PlantCard({
         {/* Price + stock pill */}
         <div className="mt-3 flex items-center justify-between gap-2">
           <p className="num text-2xl font-extrabold tracking-tight text-f900">
-            {plant.isSellable ? rs(plant.price) : "Not for sale"}
+            {plant.isSellable ? rs(plant.price ?? 0) : "Not for sale"}
           </p>
           <span
             className={cx(
@@ -203,7 +201,7 @@ export default function PlantCard({
           </span>
         </div>
 
-        <p className="num mt-1 text-xs text-mute">{plant.stock} pcs available</p>
+        {plant.stock !== undefined && <p className="num mt-1 text-xs text-mute">{plant.stock} pcs available</p>}
 
         {/* Actions */}
         <div className="mt-5 flex items-center gap-2.5">

@@ -7,18 +7,19 @@ import {
   Search,
   Tags,
   Upload,
-  X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, cx } from "../ui";
 import { stockOf } from "../data/data";
-import { plants as seed } from "../data/plants";
 import { Plant } from "../types/plants";
+import { createPlant, deletePlant, getPlants } from "../types/Api";
 import AnimatedSelect from "../components/AnimatedSelect";
 import PlantCard from "../components/PlantCard";
 import PlantTable from "../components/PlantsTable";
+import AddPlantForm, { type NewPlant } from "../components/AddPlantForm";
 
-const cats = ["All Categories", "Indoor", "Outdoor", "Succulent", "Flowering"];
+const cats = ["All Categories", "Indoor", "Outdoor", "Flowering", "Succulent", "Palm", "Herb", "Fruit", "Seasonal", "Other"];
 const stockFilters = ["All", "In stock", "Low stock", "Out of stock"];
 
 type View = "grid" | "table";
@@ -67,71 +68,14 @@ function NeuButton({
   );
 }
 
-function newId() {
-  try {
-    return crypto.randomUUID();
-  } catch {
-    return `local-${Date.now()}`;
-  }
-}
-
-function buildPlant(input: {
-  name: string;
-  urduName: string;
-  scientificName: string;
-  category: string;
-  price: number;
-  stock: number;
-}): Plant {
-  const now = new Date().toISOString();
-  return {
-    _id: newId(),
-    name: input.name,
-    urduName: input.urduName,
-    scientificName: input.scientificName,
-    family: "",
-    localNames: [],
-    category: input.category,
-    description: "",
-    images: [
-      "https://media.istockphoto.com/id/988625944/photo/bright-living-room-with-houseplant-on-the-floor-in-a-wicker-basket.jpg?s=1024x1024&w=is&k=20&c=sUQmuT5u-x1JmwYd20Ym112M_iPsIqKG1RHCArbgibY=",
-    ],
-    tags: [],
-    isSellable: true,
-    price: input.price,
-    stock: input.stock,
-    care: {
-      difficulty: "easy",
-      placement: "",
-      sunlight: { level: "", note: "" },
-      water: {
-        intervalDays: { min: 0, max: 0 },
-        overwateringRisk: "",
-        note: "",
-      },
-      soil: "",
-      temperature: { minC: 0, maxC: 0 },
-      humidity: "",
-      fertilizer: { intervalDays: 0, note: "" },
-      toxicToPets: false,
-      bestSeason: [],
-    },
-    careRoutine: [],
-    commonConditions: [],
-    mlClasses: [],
-    isActive: true,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
 export default function Plants() {
-  const [list, setList] = useState<Plant[]>(seed);
+  const qc = useQueryClient();
+  // First visit fetches; later visits show the cached list instantly and refresh in the background.
+  const { data: list = [], isPending, isError, error, refetch } = useQuery({ queryKey: ["plants"], queryFn: getPlants });
   const [q, setQ] = useState("");
   const [cat, setCat] = useState(cats[0]);
   const [stock, setStock] = useState("All");
   const [adding, setAdding] = useState(false);
-  const [err, setErr] = useState("");
   const [view, setView] = useState<View>(() => {
     try {
       return localStorage.getItem("plants-view") === "table" ? "table" : "grid";
@@ -153,53 +97,43 @@ export default function Plants() {
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
+    // data uses "indoor" / "LowStock", the dropdowns show "Indoor" / "Low stock": compare in one form
+    const wantStock = stock.replace(/\s/g, "").toLowerCase();
     return active.filter((p) => {
       const matchesSearch =
         !term ||
         p.name.toLowerCase().includes(term) ||
         p.urduName.toLowerCase().includes(term) ||
-        p.scientificName.toLowerCase().includes(term) ||
+        (p.scientificName ?? "").toLowerCase().includes(term) ||
         p.localNames.some((n) => n.toLowerCase().includes(term)) ||
         p.tags.some((t) => t.toLowerCase().includes(term));
-      const matchesCat = cat === cats[0] || p.category === cat;
-      const matchesStock = stock === "All" || stockOf(p.stock).label === stock;
+      const matchesCat = cat === cats[0] || p.category.toLowerCase() === cat.toLowerCase();
+      const matchesStock = stock === "All" || stockOf(p).label.toLowerCase() === wantStock;
       return matchesSearch && matchesCat && matchesStock;
     });
   }, [active, q, cat, stock]);
 
-  const total = active.reduce((s, p) => s + p.stock, 0);
-  const low = active
-    .filter((p) => p.stock > 0 && p.stock < 10)
-    .reduce((s, p) => s + p.stock, 0);
-  const out = active.filter((p) => p.stock === 0).length;
-  const inS = total - low;
+  // The API gives a stock status per plant, not a quantity, so the overview counts plants.
+  const count = (lvl: "in" | "low" | "out") => active.filter((p) => stockOf(p).level === lvl).length;
+  const inS = count("in");
+  const low = count("low");
+  const out = count("out");
+  const total = active.length;
 
-  function add(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const name = String(f.get("name") ?? "").trim();
-    const urduName = String(f.get("urduName") ?? "").trim();
-    const scientificName = String(f.get("scientificName") ?? "").trim();
-    const price = Number(f.get("price"));
-    const n = Number(f.get("stock"));
-    if (!name || !(price > 0) || !(n >= 0) || !Number.isFinite(n))
-      return setErr("Enter a name, a price above 0 and a stock of 0 or more.");
-    setList([
-      buildPlant({
-        name,
-        urduName,
-        scientificName,
-        category: String(f.get("cat")),
-        price,
-        stock: n,
-      }),
-      ...list,
-    ]);
-    setErr("");
+  // Errors thrown here are shown inside the form, which stays open.
+  async function addPlant(p: NewPlant) {
+    await createPlant(p);
+    await qc.invalidateQueries({ queryKey: ["plants"] }); // refetch so stock and ids come from the server
     setAdding(false);
   }
 
-  const remove = (p: Plant) => setList((l) => l.filter((x) => x._id !== p._id));
+  const del = useMutation({
+    mutationFn: (p: Plant) => deletePlant(p._id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["plants"] }),
+  });
+  const remove = (p: Plant) => {
+    if (window.confirm(`Delete "${p.name}"?`)) del.mutate(p);
+  };
   const edit = (p: Plant) => console.log("edit", p._id); // yahan modal ya route lagao
   const viewPlant = (p: Plant) => console.log("view", p._id);
 
@@ -213,56 +147,12 @@ export default function Plants() {
         title="Plants & Inventory"
         sub="Manage your plant catalog and stock"
         action={
-          <NeuButton onClick={() => setAdding(!adding)}>
-            {adding ? <X size={16} /> : <Plus size={16} className="text-f600" />}
-            {adding ? "Cancel" : "Add Plant"}
+          <NeuButton onClick={() => setAdding(true)}>
+            <Plus size={16} className="text-f600" />
+            Add Plant
           </NeuButton>
         }
       />
-
-      {adding && (
-        <Panel className="mb-7">
-          <form
-            onSubmit={add}
-            className="grid grid-cols-[2fr_1.5fr_2fr_1fr_1fr_1fr_auto] items-end gap-4"
-          >
-            {[
-              ["name", "Plant name", "text"],
-              ["urduName", "Urdu name", "text"],
-              ["scientificName", "Scientific name", "text"],
-              ["price", "Price (Rs.)", "number"],
-              ["stock", "Stock", "number"],
-            ].map(([n, l, t]) => (
-              <label key={n} className="text-xs font-semibold tracking-wide text-mute uppercase">
-                {l}
-                <input
-                  name={n}
-                  type={t}
-                  min={t === "number" ? 0 : undefined}
-                  dir={n === "urduName" ? "rtl" : undefined}
-                  className={field}
-                />
-              </label>
-            ))}
-            <label className="text-xs font-semibold tracking-wide text-mute uppercase">
-              Category
-              <select name="cat" className={cx(field, "cursor-pointer")}>
-                {cats.slice(1).map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <NeuButton type="submit" className="text-f700">
-              Save
-            </NeuButton>
-            {err && (
-              <p role="alert" className="col-span-7 text-sm text-red-700">
-                {err}
-              </p>
-            )}
-          </form>
-        </Panel>
-      )}
 
       <div className="grid grid-cols-[1fr_300px] items-start gap-7">
         <div className="min-w-0">
@@ -330,7 +220,16 @@ export default function Plants() {
             </div>
           </div>
 
-          {shown.length === 0 ? (
+          {isPending ? (
+            <div className={cx("rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center text-mute", inset)} role="status">
+              Loading plants…
+            </div>
+          ) : isError ? (
+            <div className={cx("rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center", inset)} role="alert">
+              <p className="mb-4 text-red-700">{error instanceof Error ? error.message : "Could not load plants."}</p>
+              <NeuButton onClick={() => void refetch()}>Try again</NeuButton>
+            </div>
+          ) : shown.length === 0 ? (
             <div
               className={cx(
                 "rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center text-mute",
@@ -417,7 +316,7 @@ export default function Plants() {
               {[
                 ["bg-f600 shadow-[0_0_6px_rgba(30,154,86,.55)]", "In stock", inS],
                 ["bg-amber-500", "Low stock", low],
-                ["bg-red-300", "Out of stock (SKUs)", out],
+                ["bg-red-300", "Out of stock", out],
               ].map(([c, l, v]) => (
                 <li
                   key={String(l)}
@@ -451,6 +350,13 @@ export default function Plants() {
           </Panel>
         </div>
       </div>
+
+      {del.isError && (
+        <p role="alert" className="mt-4 text-sm font-medium text-red-700">
+          {del.error instanceof Error ? del.error.message : "Could not delete the plant."}
+        </p>
+      )}
+      <AddPlantForm open={adding} onClose={() => setAdding(false)} onSubmit={addPlant} />
     </div>
   );
 }

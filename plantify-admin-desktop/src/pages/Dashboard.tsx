@@ -14,18 +14,21 @@ const raisedXs = "shadow-[3px_3px_6px_#b8c4bc,-3px_-3px_6px_#ffffff]";
 const inset = "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]";
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
+// Snappy timing: fast start, soft landing (expo-out)
+const snap = [0.16, 1, 0.3, 1] as const;
+
 // Animation Variants
 const containerVariants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.09 } },
+  visible: { transition: { staggerChildren: 0.05 } },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 14 },
+  hidden: { opacity: 0, y: 10 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.38, ease: "easeOut" as const },
+    transition: { duration: 0.28, ease: snap },
   },
 };
 
@@ -76,9 +79,9 @@ function Chart() {
       className="w-full"
       role="img"
       aria-label="Sales this month versus last month, in thousands of rupees"
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, delay: 0.2 }}
+      transition={{ duration: 0.3, delay: 0.1, ease: snap }}
     >
       <defs>
         <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
@@ -102,17 +105,26 @@ function Chart() {
         );
       })}
 
-      <path d={line(thisMonth) + `L${W - P} ${H}L${P} ${H}Z`} fill="url(#g)" />
+      <motion.path
+        d={line(thisMonth) + `L${W - P} ${H}L${P} ${H}Z`}
+        fill="url(#g)"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.4, delay: 0.35, ease: snap }}
+      />
 
-      <path
+      <motion.path
         d={line(lastMonth)}
         fill="none"
         stroke="#9fb0a4"
         strokeWidth="2"
         strokeDasharray="4 5"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3, delay: 0.2, ease: snap }}
       />
 
-      <path
+      <motion.path
         d={line(thisMonth)}
         fill="none"
         stroke="#1e9a56"
@@ -120,9 +132,22 @@ function Chart() {
         strokeLinecap="round"
         strokeLinejoin="round"
         filter="url(#glow)"
+        initial={{ pathLength: 0, opacity: 0 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.15, ease: snap }}
       />
 
-      <circle cx={last[0]} cy={last[1]} r="6" fill="#e4ebe6" stroke="#1e9a56" strokeWidth="3.5" />
+      <motion.circle
+        cx={last[0]}
+        cy={last[1]}
+        r="6"
+        fill="#e4ebe6"
+        stroke="#1e9a56"
+        strokeWidth="3.5"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2, delay: 0.8 }}
+      />
 
       {["Week 1", "Week 2", "Week 3", "Week 4"].map((w, i) => (
         <text
@@ -198,7 +223,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                 <div className={cx("relative grid h-[92px] w-[92px] place-items-center rounded-full bg-[#e4ebe6]", insetSm)}>
                   <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90 p-[7px]">
                     <circle cx="50" cy="50" r="42" fill="none" stroke="#d3ddd6" strokeWidth="9" />
-                    <circle
+                    <motion.circle
                       cx="50"
                       cy="50"
                       r="42"
@@ -206,8 +231,10 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                       stroke="#1e9a56"
                       strokeWidth="9"
                       strokeLinecap="round"
-                      strokeDasharray="198 264"
                       style={{ filter: "drop-shadow(0 0 3px rgba(30,154,86,.6))" }}
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: 0.75, opacity: 1 }}
+                      transition={{ duration: 0.8, delay: 0.3, ease: snap }}
                     />
                   </svg>
                   <span className="num relative text-xl font-bold text-f900">75%</span>
@@ -239,7 +266,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                   key={o.id}
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: 0.25 + index * 0.08 }}
+                  transition={{ duration: 0.25, delay: 0.18 + index * 0.05, ease: snap }}
                   className={cx("flex items-center gap-4 rounded-2xl bg-[#e4ebe6] px-4 py-3", raisedXs)}
                 >
                   <span

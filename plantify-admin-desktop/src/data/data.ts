@@ -13,8 +13,12 @@ export const plants: Plant[] = [
   { id: 7, name: "Rubber Plant", price: 1400, stock: 9, category: "Indoor", kind: "round", hue: -8 },
   { id: 8, name: "Bamboo Palm", price: 1100, stock: 27, category: "Outdoor", kind: "fan", hue: -3 },
 ];
-export const stockOf = (n: number): { label: string; tone: Tone } =>
-  n === 0 ? { label: "OutOfStock", tone: "red" } : n < 10 ? { label: "LowStock", tone: "amber" } : { label: "Instock", tone: "green" };
+// The API sends stockStatus; a numeric stock is optional (older sample data only has that).
+export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
+export const stockOf = (p: { stock?: number; stockStatus?: StockStatus }): { label: string; tone: Tone; level: "in" | "low" | "out" } => {
+  const st = p.stockStatus ?? (p.stock === 0 ? "out_of_stock" : (p.stock ?? 0) < 10 ? "low_stock" : "in_stock");
+  return st === "out_of_stock" ? { label: "OutOfStock", tone: "red", level: "out" } : st === "low_stock" ? { label: "LowStock", tone: "amber", level: "low" } : { label: "Instock", tone: "green", level: "in" };
+};
 
 export type Status = "Confirmed" | "Pending" | "Dispatch" | "Delivered" | "Cancelled";
 export const statusTone: Record<Status, Tone> = { Confirmed: "green", Pending: "amber", Dispatch: "violet", Delivered: "blue", Cancelled: "red" };

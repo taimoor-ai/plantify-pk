@@ -1,10 +1,9 @@
-
 export interface Plant {
   _id: string;
   name: string;
   urduName: string;
-  scientificName: string;
-  family: string;
+  scientificName?: string;
+  family?: string;
   localNames: string[];
 
   category: string;
@@ -14,11 +13,12 @@ export interface Plant {
   tags: string[];
 
   isSellable: boolean;
-  price: number;
-  stock: number;
+  price?: number; // missing when not for sale
+  stock?: number; // quantity, only if the API sends it
+  stockStatus: "in_stock" | "low_stock" | "out_of_stock";
 
   care: {
-    difficulty: "easy" | "moderate" | "hard";
+    difficulty: "easy" | "medium" | "hard";
     placement: string;
 
     sunlight: {
