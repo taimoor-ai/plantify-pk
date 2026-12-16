@@ -86,10 +86,32 @@ export async function getConditions(): Promise<{ _id: string; name: string }[]> 
   }
 }
 
-/** Sends one image to the backend, which stores it on Cloudinary and returns its https url. */
+const MAX_SIDE = 1600;
+
+/** Shrinks a photo in the browser (max 1600px, WebP) so the upload is a few hundred KB instead of several MB. */
+export async function compressImage(file: File): Promise<File> {
+  try {
+    // from-image applies the EXIF rotation, so phone photos do not end up sideways
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/webp", 0.85));
+    // keep the original if the browser cannot make WebP or the result is not smaller
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp" });
+  } catch {
+    return file; // compression is an optimisation, never a reason to block the upload
+  }
+}
+
+/** Compresses one image, sends it to the backend, which stores it on Cloudinary and returns its https url. */
 export async function uploadPlantImage(file: File): Promise<string> {
   const body = new FormData();
-  body.append("image", file);
+  body.append("image", await compressImage(file));
   try {
     const { data } = await api.post("/plants/images", body, { headers: { "Content-Type": undefined } });
     return data.data.url;

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Plus, Trash2, Upload, X } from "lucide-react";
 import { cx } from "../ui";
 import { getConditions, uploadPlantImage } from "../types/Api";
+import { CATEGORIES, DIFFICULTY, LEVELS, PLACEMENT, SEASONS, SUNLIGHT_LEVELS, prune } from "../utils/plantsSchema";
 import { createPortal } from "react-dom";
 /** What the form sends to POST /plants. Empty fields are left out so the backend defaults apply. */
 export type NewPlant = { name: string; isSellable: boolean; isActive: boolean } & Record<string, unknown>;
@@ -22,15 +23,9 @@ const input = cx(
 );
 const area = cx(input, "h-auto min-h-[84px] resize-none py-3");
 
-// These lists mirror models/Plant.js; keep them in sync with the backend enums.
-const CATEGORIES = ["indoor", "outdoor", "flowering", "succulent", "palm", "herb", "fruit", "seasonal", "other"];
-const DIFFICULTY = ["easy", "medium", "hard"];
-const PLACEMENT = ["indoor", "outdoor", "both"];
-const SUNLIGHT = ["", "low", "indirect", "partial", "full"]; // "" = not set
-const LEVELS = ["low", "medium", "high"];
-const SEASONS = ["spring", "summer", "monsoon", "autumn", "winter"];
+const SUNLIGHT = ["", ...SUNLIGHT_LEVELS]; // "" = not set
 
-const MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_IMAGE = 15 * 1024 * 1024; // original photo; it is compressed before upload
 const SAFE_URL = /^https:\/\/[^\s]+$/i; // https only: blocks javascript:, data:, http:
 
 type Routine = { task: string; frequencyDays: string; season: string; note: string };
@@ -83,19 +78,6 @@ function validate(f: Form) {
   f.commonConditions.forEach((c, i) => { if (!c.condition) e[`commonConditions.${i}.condition`] = "Pick a condition."; });
   f.mlClasses.forEach((m, i) => { if (!m.label.trim()) e[`mlClasses.${i}.label`] = "Label is required."; });
   return e;
-}
-
-/** Drops "", NaN, empty arrays and empty objects, so blank fields are never sent as 0 or "". null and false stay. */
-function prune(v: unknown): unknown {
-  if (Array.isArray(v)) {
-    const a = v.map(prune).filter((x) => x !== undefined);
-    return a.length ? a : undefined;
-  }
-  if (v && typeof v === "object") {
-    const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, prune(x)]).filter(([, x]) => x !== undefined));
-    return Object.keys(o).length ? o : undefined;
-  }
-  return v === "" || (typeof v === "number" && Number.isNaN(v)) ? undefined : v;
 }
 
 function toPlant(f: Form): NewPlant {
@@ -339,7 +321,7 @@ function FormDrawer({ onClose, onSubmit }: { onClose: () => void; onSubmit: (p: 
 
   async function pickImage(file?: File) {
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > MAX_IMAGE) return setImgErr("Use a JPG, PNG or WebP up to 5 MB.");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > MAX_IMAGE) return setImgErr("Use a JPG, PNG or WebP up to 15 MB.");
     setImgErr("");
     setUploading(true);
     try {
@@ -422,7 +404,7 @@ function FormDrawer({ onClose, onSubmit }: { onClose: () => void; onSubmit: (p: 
             </div>
           </Section>
 
-          <Section title="Images" hint="Upload a JPG, PNG or WebP (up to 5 MB), or paste an https:// link and press Enter.">
+          <Section title="Images" hint="Upload a JPG, PNG or WebP (up to 15 MB, it is shrunk automatically), or paste an https:// link and press Enter.">
             <Chips value={f.images} onChange={(v) => set("images", v)} placeholder="https://…/money-plant.jpg" />
             {f.images.map((u, i) => e(`images.${i}`) && <Err key={u} msg={`${u.slice(0, 40)}: ${e(`images.${i}`)}`} />)}
             {f.images.length > 0 && (
@@ -552,6 +534,7 @@ function FormDrawer({ onClose, onSubmit }: { onClose: () => void; onSubmit: (p: 
     </motion.div>
   );
 }
+
 export default function AddPlantForm({ open, onClose, onSubmit }: { open: boolean; onClose: () => void; onSubmit: (p: NewPlant) => Promise<void> }) {
   // Mounted only while open, so every opening starts with a clean form.
   // Rendered into <body> so a transformed parent can't break `position: fixed`.

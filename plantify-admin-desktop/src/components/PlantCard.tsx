@@ -104,8 +104,8 @@ export default function PlantCard({
         <div className="relative overflow-hidden rounded-[19px] bg-f50">
           {showImg ? (
             <img
-              // src={img}
-              src={"https://images.pexels.com/photos/4034467/pexels-photo-4034467.jpeg"}
+              src={img}
+              // src={"https://images.pexels.com/photos/4034467/pexels-photo-4034467.jpeg"}
               alt={plant.name}
               loading="lazy"
               onError={() => setImgFailed(true)}

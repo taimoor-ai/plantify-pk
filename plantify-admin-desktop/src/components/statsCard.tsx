@@ -88,7 +88,7 @@ export default function StatsCards({ data = stats }) {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="grid grid-cols-1 gap-7 sm:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-4 gap-4 xl:gap-7" // always one row; cards shrink on narrower windows
     >
       {data.map((stat) => {
         const Icon = stat.icon;
@@ -99,7 +99,7 @@ export default function StatsCards({ data = stats }) {
             variants={itemVariants}
             whileHover={cardHover}
             className={cx(
-              "flex items-center gap-4 rounded-[28px] bg-[#e4ebe6] p-5 transition-shadow duration-200",
+              "flex items-center gap-3 rounded-[28px] bg-[#e4ebe6] p-4 transition-shadow duration-200 xl:gap-4 xl:p-5",
               raised,
               raisedHover,
             )}
@@ -107,20 +107,20 @@ export default function StatsCards({ data = stats }) {
             {/* Sunken icon well */}
             <span
               className={cx(
-                "grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full bg-[#e4ebe6]",
+                "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#e4ebe6] xl:h-[60px] xl:w-[60px]",
                 "shadow-[inset_5px_5px_10px_#b8c4bc,inset_-5px_-5px_10px_#ffffff]",
                 toneColor[stat.tone] ?? "text-f600",
               )}
             >
-              <Icon size={26} />
+              <Icon className="h-5 w-5 xl:h-[26px] xl:w-[26px]" />
             </span>
 
             <div className="min-w-0">
-              <p className="text-xs text-mute">{stat.label}</p>
+              <p className="truncate text-xs text-mute">{stat.label}</p>
 
-              <p className="num text-xl font-bold text-f900">{stat.value}</p>
+              <p className="num truncate text-lg font-bold text-f900 xl:text-xl">{stat.value}</p>
 
-              <p className="flex items-center gap-1 text-xs font-semibold text-f700">
+              <p className="flex items-center gap-1 truncate text-xs font-semibold text-f700">
                 {stat.description.startsWith("+") && (
                   <ArrowUp size={12} strokeWidth={3} />
                 )}

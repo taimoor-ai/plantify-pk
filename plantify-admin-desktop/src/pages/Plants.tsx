@@ -14,10 +14,12 @@ import { PageHeader, cx } from "../ui";
 import { stockOf } from "../data/data";
 import { Plant } from "../types/plants";
 import { createPlant, deletePlant, getPlants } from "../types/Api";
+import { exportPlantsXlsx } from "../utils/exportPlants";
 import AnimatedSelect from "../components/AnimatedSelect";
 import PlantCard from "../components/PlantCard";
 import PlantTable from "../components/PlantsTable";
 import AddPlantForm, { type NewPlant } from "../components/AddPlantForm";
+import ImportPlantsModal from "../components/ImportPlantsModal";
 
 const cats = ["All Categories", "Indoor", "Outdoor", "Flowering", "Succulent", "Palm", "Herb", "Fruit", "Seasonal", "Other"];
 const stockFilters = ["All", "In stock", "Low stock", "Out of stock"];
@@ -44,21 +46,25 @@ function NeuButton({
   children,
   onClick,
   type = "button",
+  disabled,
   className,
 }: {
   children: ReactNode;
   onClick?: () => void;
   type?: "button" | "submit";
+  disabled?: boolean;
   className?: string;
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
+      disabled={disabled}
       className={cx(
         "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
         raisedSm,
         "hover:text-f600 active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]",
+        "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
         className,
       )}
@@ -76,6 +82,9 @@ export default function Plants() {
   const [cat, setCat] = useState(cats[0]);
   const [stock, setStock] = useState("All");
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportErr, setExportErr] = useState("");
   const [view, setView] = useState<View>(() => {
     try {
       return localStorage.getItem("plants-view") === "table" ? "table" : "grid";
@@ -136,6 +145,21 @@ export default function Plants() {
   };
   const edit = (p: Plant) => console.log("edit", p._id); // yahan modal ya route lagao
   const viewPlant = (p: Plant) => console.log("view", p._id);
+
+  // Exports the whole catalog (also inactive plants, they have an "Active" column).
+  // To export only what the filters show, pass `shown` instead of `list`.
+  async function exportData() {
+    if (exporting) return;
+    setExporting(true);
+    setExportErr("");
+    try {
+      await exportPlantsXlsx(list);
+    } catch (e) {
+      setExportErr(e instanceof Error ? e.message : "Could not create the Excel file.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const C = 2 * Math.PI * 52;
   const seg = (v: number) => (total > 0 ? (v / total) * C : 0);
@@ -335,14 +359,23 @@ export default function Plants() {
 
           <Panel className="space-y-4">
             <h2 className="text-base font-bold text-f900">Quick Actions</h2>
-            <NeuButton className="w-full justify-start">
+            <NeuButton className="w-full justify-start" onClick={() => setImporting(true)}>
               <Upload size={16} className="text-f600" />
               Import CSV
             </NeuButton>
-            <NeuButton className="w-full justify-start">
+            <NeuButton
+              className="w-full justify-start"
+              onClick={() => void exportData()}
+              disabled={exporting || isPending || list.length === 0}
+            >
               <Download size={16} className="text-f600" />
-              Export Data
+              {exporting ? "Preparing Excel…" : "Export Data"}
             </NeuButton>
+            {exportErr && (
+              <p role="alert" className="text-xs font-medium text-red-700">
+                {exportErr}
+              </p>
+            )}
             <NeuButton className="w-full justify-start">
               <Tags size={16} className="text-f600" />
               Manage Categories
@@ -356,6 +389,7 @@ export default function Plants() {
           {del.error instanceof Error ? del.error.message : "Could not delete the plant."}
         </p>
       )}
+      <ImportPlantsModal open={importing} onClose={() => setImporting(false)} onDone={() => void qc.invalidateQueries({ queryKey: ["plants"] })} />
       <AddPlantForm open={adding} onClose={() => setAdding(false)} onSubmit={addPlant} />
     </div>
   );

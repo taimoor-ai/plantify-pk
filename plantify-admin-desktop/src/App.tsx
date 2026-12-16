@@ -43,6 +43,18 @@ const nav = [
 ] as const;
 type Id = (typeof nav)[number]["id"];
 
+// Soft mesh gradient: mint top-left, pale blue right, peach bottom-right.
+// Radial gradients are already smooth, so no blur filter is needed (cheaper on a full-screen layer).
+const appBg = {
+  backgroundColor: "#eaf1ed",
+  backgroundImage: [
+    "radial-gradient(60% 55% at 8% 6%, rgba(143,226,196,.75) 0%, rgba(143,226,196,0) 70%)",
+    "radial-gradient(45% 45% at 92% 30%, rgba(190,218,244,.65) 0%, rgba(190,218,244,0) 70%)",
+    "radial-gradient(55% 50% at 88% 100%, rgba(255,201,174,.75) 0%, rgba(255,201,174,0) 70%)",
+    "radial-gradient(45% 45% at 30% 100%, rgba(207,236,222,.8) 0%, rgba(207,236,222,0) 70%)",
+  ].join(","),
+};
+
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
 /* ---------- Neumorphic tokens (base surface #e4ebe6) ---------- */
@@ -200,7 +212,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
   return (
     <>
       {/* App shell is pinned to the viewport height, so the sidebar never changes size */}
-      <div ref={root} className="h-screen w-full overflow-hidden bg-[#e4ebe6]">
+      <div ref={root} style={appBg} className="h-screen w-full overflow-hidden">
         <div className="flex h-full w-full">
           {/* Floating pill sidebar */}
           <aside className="relative z-20 h-full shrink-0 p-3">
@@ -327,7 +339,8 @@ export default function App({ onLogout }: { onLogout: () => void }) {
               ref={main}
               className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-4"
             >
-              <div key={page} className="page mx-auto max-w-[1280px]">
+              {/* every page root has its own solid card background: clear it so the gradient shows through */}
+              <div key={page} className="page mx-auto max-w-[1280px] [&>*]:!bg-transparent">
                 {view}
               </div>
             </main>
