@@ -4,7 +4,7 @@ import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { getPagination, pageMeta } from '../utils/pagination.js';
 import { attachStock } from '../services/availability.js';
-
+import cloudinary from '../config/cloudinary.js';
 const isStaff = (user) => user && ['admin', 'staff'].includes(user.role);
 
 // mlClasses (model ka internal mapping) customers ko nahi dikhana
@@ -95,4 +95,27 @@ export const deletePlant = asyncHandler(async (req, res) => {
   const plant = await Plant.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
   if (!plant) throw ApiError.notFound('Plant not found');
   res.json({ success: true, message: 'Plant deactivated', data: plant });
+});
+
+
+
+// Image Cloudinary par jati hai, DB mein sirf https url save hota hai
+export const uploadPlantImage = asyncHandler(async (req, res) => {
+  if (!req.file) throw ApiError.badRequest('Image file is required (field name: image)');
+
+  const result = await new Promise((resolve, reject) => {
+    cloudinary.uploader
+      .upload_stream(
+        {
+          folder: 'plantify/plants',
+          resource_type: 'image',
+          allowed_formats: ['jpg', 'jpeg', 'png', 'webp'], // Cloudinary file ka asli content bhi check karta hai
+          transformation: [{ width: 1600, height: 1600, crop: 'limit' }], // bahut badi photo chhoti ho jati hai
+        },
+        (err, r) => (err ? reject(err) : resolve(r)),
+      )
+      .end(req.file.buffer);
+  });
+
+  res.status(201).json({ success: true, data: { url: result.secure_url } });
 });

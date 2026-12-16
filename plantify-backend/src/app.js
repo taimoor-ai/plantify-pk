@@ -12,21 +12,31 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const app = express();
+const allowedOrigins = [
+  "http://localhost:1420",
+  "http://127.0.0.1:1420",
+  "http://localhost:5173",
+];
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (e.g. server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
 
+      return callback(new Error("Not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
+  })
+);
 app.disable('x-powered-by');
 if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY); // correct client IPs behind a proxy
 
 app.use(helmet());
-app.use(
-  cors({
-    // Mobile apps/Postman send no Origin header and are allowed; browsers only from listed origins
-    origin(origin, cb) {
-      if (!origin || env.clientOrigins.includes(origin)) return cb(null, true);
-      cb(ApiError.forbidden('CORS: origin not allowed'));
-    },
-    credentials: true,
-  })
-);
+
 app.use(express.json({ limit: '200kb' }));
 app.use(sanitize);
 if (!env.isProd) app.use(morgan('dev'));

@@ -12,8 +12,22 @@ import {
   RISK_LEVELS,
 } from '../models/Plant.js';
 import { normalizeLabel } from '../utils/labels.js';
+import multer from 'multer';
+import { uploadPlantImage } from '../controllers/plant.controller.js';
 
+
+
+// router.use(protect, authorize('admin', 'staff')) ke BAAD, POST '/' se pehle:
 const router = Router();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) =>
+    ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)
+      ? cb(null, true)
+      : cb(ApiError.badRequest('Only JPG, PNG or WebP images are allowed')),
+});
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
 const idParam = z.object({ id: objectId });
@@ -94,8 +108,10 @@ router.get('/', optionalAuth, validate({ query: listQuery }), listPlants);
 router.get('/:id', optionalAuth, validate({ params: idParam }), getPlant);
 
 router.use(protect, authorize('admin', 'staff'));
+router.post('/images', upload.single('image'), uploadPlantImage);
 router.post('/', validate({ body: plantBody }), createPlant);
 router.patch('/:id', validate({ params: idParam, body: plantBody.partial() }), updatePlant);
 router.delete('/:id', authorize('admin'), validate({ params: idParam }), deletePlant);
+
 
 export default router;
