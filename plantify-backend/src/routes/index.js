@@ -17,7 +17,9 @@ import subscriptionRoutes from './subscription.routes.js';
 import orderRoutes from './order.routes.js';
 import { vehicleRouter, carriageRouter } from './carriage.routes.js';
 import { employeeRouter, advanceRouter, adjustmentRouter, attendanceRouter, payrollRouter } from './hr.routes.js';
+import statsRoutes from './Stats.routes.js';
 
+import notificationRoutes from './Notifications.routes.js';
 const router = Router();
 
 router.get('/health', (_req, res) => {
@@ -49,6 +51,7 @@ router.use('/advances', advanceRouter);
 router.use('/adjustments', adjustmentRouter);
 router.use('/attendance', attendanceRouter);
 router.use('/payroll', payrollRouter);
-
+router.use('/stats', statsRoutes)
+router.use('/notifications', notificationRoutes);
 
 export default router;

@@ -8,6 +8,9 @@ import { createToken, hashToken } from '../utils/tokens.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/mailer.js';
 import { JWT_ALGORITHM, passwordVersion } from '../middleware/auth.js';
 
+
+
+
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 30 * 60 * 1000;
 
@@ -54,44 +57,48 @@ export const register = asyncHandler(async (req, res) => {
   authResponse(res, 201, user);
 });
 
-export const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
-  const user = await User.findOne({ email }).select('+password +failedLogins +lockUntil');
+const makeLogin = (allowedRoles) =>
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+    const user = await User.findOne({ email }).select('+password +failedLogins +lockUntil');
 
-  const generic = () => ApiError.unauthorized('Invalid email or password');
+    const generic = () => ApiError.unauthorized('Invalid email or password');
 
-  if (!user) {
-    await bcrypt.compare(password, DUMMY_HASH); // constant-ish timing
-    throw generic();
-  }
-
-  // Locked accounts get the same generic error, so a lock is not an account-existence oracle
-  if (user.lockUntil && user.lockUntil > new Date()) {
-    await bcrypt.compare(password, DUMMY_HASH);
-    throw generic();
-  }
-
-  if (!(await user.comparePassword(password))) {
-    const failed = (user.failedLogins || 0) + 1;
-    const set = { failedLogins: failed };
-    if (failed >= env.MAX_LOGIN_ATTEMPTS) {
-      set.lockUntil = new Date(Date.now() + env.LOCKOUT_MINUTES * 60 * 1000);
-      set.failedLogins = 0;
+    if (!user) {
+      await bcrypt.compare(password, DUMMY_HASH);
+      throw generic();
     }
-    await User.updateOne({ _id: user._id }, { $set: set });
-    throw generic();
-  }
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      await bcrypt.compare(password, DUMMY_HASH);
+      throw generic();
+    }
+    if (!(await user.comparePassword(password))) {
+      const failed = (user.failedLogins || 0) + 1;
+      const set = { failedLogins: failed };
+      if (failed >= env.MAX_LOGIN_ATTEMPTS) {
+        set.lockUntil = new Date(Date.now() + env.LOCKOUT_MINUTES * 60 * 1000);
+        set.failedLogins = 0;
+      }
+      await User.updateOne({ _id: user._id }, { $set: set });
+      throw generic();
+    }
 
-  if (!user.isActive) throw ApiError.forbidden('Account is disabled');
-  if (env.REQUIRE_EMAIL_VERIFICATION && !user.emailVerified && user.role === ROLES.CUSTOMER) {
-    throw ApiError.forbidden('Please verify your e-mail address first');
-  }
+    // Password is correct. Now enforce the role, with the same generic error.
+    if (allowedRoles && !allowedRoles.includes(user.role)) throw generic();
 
-  if (user.failedLogins || user.lockUntil) {
-    await User.updateOne({ _id: user._id }, { $set: { failedLogins: 0 }, $unset: { lockUntil: 1 } });
-  }
-  authResponse(res, 200, user);
-});
+    if (!user.isActive) throw ApiError.forbidden('Account is disabled');
+    if (env.REQUIRE_EMAIL_VERIFICATION && !user.emailVerified && user.role === ROLES.CUSTOMER) {
+      throw ApiError.forbidden('Please verify your e-mail address first');
+    }
+
+    if (user.failedLogins || user.lockUntil) {
+      await User.updateOne({ _id: user._id }, { $set: { failedLogins: 0 }, $unset: { lockUntil: 1 } });
+    }
+    authResponse(res, 200, user);
+  });
+
+export const login = makeLogin();                                  // customer website
+export const adminLogin = makeLogin([ROLES.ADMIN, ROLES.STAFF]);   // admin desktop app
 
 export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, user: req.user });
@@ -173,3 +180,6 @@ export const changePassword = asyncHandler(async (req, res) => {
   const fresh = await User.findById(user._id);
   authResponse(res, 200, fresh);
 });
+
+
+

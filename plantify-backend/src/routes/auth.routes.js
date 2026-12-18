@@ -13,6 +13,8 @@ import {
   forgotPassword,
   resetPassword,
   changePassword,
+  adminLogin
+ 
 } from '../controllers/auth.controller.js';
 import { ROLES } from '../models/User.js';
 
@@ -60,6 +62,7 @@ const changeBody = z.object({ currentPassword: z.string().min(1).max(72), newPas
 router.post('/register', authLimiter, validate({ body: registerBody }), register);
 router.post('/login', authLimiter, validate({ body: loginBody }), login);
 router.get('/me', protect, me);
+router.post('/admin/login', authLimiter, validate({ body: loginBody }), adminLogin);
 router.post('/verify-email', authLimiter, validate({ body: tokenBody }), verifyEmail);
 router.post('/resend-verification', mailLimiter, validate({ body: emailBody }), resendVerification);
 router.post('/forgot-password', mailLimiter, validate({ body: emailBody }), forgotPassword);
