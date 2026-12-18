@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { useMe } from "./hooks/useMe";
 import plantifyLogo from "./assets/fonts/icons/logo2.png";
 import LogoutSnap from "./components/LogoutSnap";
-
+import { useQueryClient } from "@tanstack/react-query";
+import ProfileMenu from "./components/ProfileMenu";
 import { motion } from "framer-motion";
 import {
   Bell,
   BarChart3,
   CalendarClock,
-  ChevronDown,
   Droplets,
   LayoutDashboard,
   LogOut,
@@ -29,6 +30,7 @@ import Irrigation from "./pages/Irrigation";
 import Detection from "./pages/Detection";
 import Settings from "./pages/Settings";
 import { Customers, Soon } from "./pages/Misc";
+import NotificationBell from "./components/NotificationBell";
 
 const nav = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -160,7 +162,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
-
+  const qc = useQueryClient();
   const [expanded, setExpanded] = useState(() => {
     try {
       return localStorage.getItem("sidebar-expanded") === "true";
@@ -168,7 +170,14 @@ export default function App({ onLogout }: { onLogout: () => void }) {
       return false;
     }
   });
+  const { data: me } = useMe();
 
+  useEffect(() => {
+    if (me && !["admin", "staff"].includes(me.role)) {
+      qc.clear();
+      onLogout();
+    }
+  }, [me, qc, onLogout]);
   useEffect(() => {
     try {
       localStorage.setItem("sidebar-expanded", String(expanded));
@@ -306,31 +315,13 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                     "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
                   )}
                 >
-                  <Bell size={19} />
+                  <NotificationBell onNavigate={(p) => setPage(p as Id)} />
                   <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#e4ebe6]" />
                 </button>
-                <div
-                  className={cx(
-                    "flex items-center gap-3 rounded-full bg-[#e4ebe6] py-1.5 pr-4 pl-1.5",
-                    raisedSm,
-                  )}
-                >
-                  <span
-                    className={cx(
-                      "grid h-10 w-10 place-items-center rounded-full bg-[#e4ebe6] font-bold text-f800",
-                      insetSm,
-                    )}
-                  >
-                    TA
-                  </span>
-                  <div className="leading-tight">
-                    <p className="text-sm font-semibold text-f900">
-                      Taimoor Arshad
-                    </p>
-                    <p className="text-xs text-mute">Administrator</p>
-                  </div>
-                  <ChevronDown size={16} className="text-mute" />
-                </div>
+                <ProfileMenu
+                  onOpenSettings={() => setPage("settings")}
+                  onLogout={() => setConfirming(true)}
+                />
               </div>
             </div>
 
@@ -340,7 +331,10 @@ export default function App({ onLogout }: { onLogout: () => void }) {
               className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-4"
             >
               {/* every page root has its own solid card background: clear it so the gradient shows through */}
-              <div key={page} className="page mx-auto max-w-[1280px] [&>*]:!bg-transparent">
+              <div
+                key={page}
+                className="page mx-auto max-w-[1280px] [&>*]:!bg-transparent"
+              >
                 {view}
               </div>
             </main>
@@ -352,7 +346,10 @@ export default function App({ onLogout }: { onLogout: () => void }) {
         open={confirming}
         targetRef={root}
         onClose={() => setConfirming(false)}
-        onDone={onLogout}
+        onDone={() => {
+          qc.clear(); // purane user ka cached data (name, stats) saaf
+          onLogout();
+        }}
       />
     </>
   );

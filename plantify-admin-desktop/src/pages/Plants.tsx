@@ -20,8 +20,36 @@ import PlantCard from "../components/PlantCard";
 import PlantTable from "../components/PlantsTable";
 import AddPlantForm, { type NewPlant } from "../components/AddPlantForm";
 import ImportPlantsModal from "../components/ImportPlantsModal";
+import { animate, useMotionValue, useTransform } from "framer-motion";
 
-const cats = ["All Categories", "Indoor", "Outdoor", "Flowering", "Succulent", "Palm", "Herb", "Fruit", "Seasonal", "Other"];
+const snappy = {
+  type: "spring",
+  stiffness: 420,
+  damping: 32,
+  mass: 0.8,
+} as const;
+
+function Count({ value }: { value: number }) {
+  const mv = useMotionValue(0);
+  const text = useTransform(mv, (v) => Math.round(v).toLocaleString());
+  useEffect(() => {
+    const controls = animate(mv, value, snappy);
+    return () => controls.stop();
+  }, [value, mv]);
+  return <motion.span>{text}</motion.span>;
+}
+const cats = [
+  "All Categories",
+  "Indoor",
+  "Outdoor",
+  "Flowering",
+  "Succulent",
+  "Palm",
+  "Herb",
+  "Fruit",
+  "Seasonal",
+  "Other",
+];
 const stockFilters = ["All", "In stock", "Low stock", "Out of stock"];
 
 type View = "grid" | "table";
@@ -29,8 +57,10 @@ type View = "grid" | "table";
 /* ---------- Neumorphic tokens (base surface #e4ebe6) ---------- */
 const raised = "shadow-[9px_9px_20px_#b8c4bc,-9px_-9px_20px_#ffffff]";
 const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
-const inset = "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]";
-const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
+const inset =
+  "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]";
+const insetSm =
+  "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 const field = cx(
   "mt-2 h-11 w-full appearance-none rounded-2xl bg-[#e4ebe6] px-4 text-sm font-medium text-f900 outline-none transition-shadow placeholder:text-mute",
@@ -38,8 +68,20 @@ const field = cx(
   "focus:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff,0_0_0_2px_rgba(30,154,86,.45)]",
 );
 
-function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
+function Panel({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}
+    >
+      {children}
+    </section>
+  );
 }
 
 function NeuButton({
@@ -77,7 +119,13 @@ function NeuButton({
 export default function Plants() {
   const qc = useQueryClient();
   // First visit fetches; later visits show the cached list instantly and refresh in the background.
-  const { data: list = [], isPending, isError, error, refetch } = useQuery({ queryKey: ["plants"], queryFn: getPlants });
+  const {
+    data: list = [],
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useQuery({ queryKey: ["plants"], queryFn: getPlants });
   const [q, setQ] = useState("");
   const [cat, setCat] = useState(cats[0]);
   const [stock, setStock] = useState("All");
@@ -116,14 +164,17 @@ export default function Plants() {
         (p.scientificName ?? "").toLowerCase().includes(term) ||
         p.localNames.some((n) => n.toLowerCase().includes(term)) ||
         p.tags.some((t) => t.toLowerCase().includes(term));
-      const matchesCat = cat === cats[0] || p.category.toLowerCase() === cat.toLowerCase();
-      const matchesStock = stock === "All" || stockOf(p).label.toLowerCase() === wantStock;
+      const matchesCat =
+        cat === cats[0] || p.category.toLowerCase() === cat.toLowerCase();
+      const matchesStock =
+        stock === "All" || stockOf(p).label.toLowerCase() === wantStock;
       return matchesSearch && matchesCat && matchesStock;
     });
   }, [active, q, cat, stock]);
 
   // The API gives a stock status per plant, not a quantity, so the overview counts plants.
-  const count = (lvl: "in" | "low" | "out") => active.filter((p) => stockOf(p).level === lvl).length;
+  const count = (lvl: "in" | "low" | "out") =>
+    active.filter((p) => stockOf(p).level === lvl).length;
   const inS = count("in");
   const low = count("low");
   const out = count("out");
@@ -155,7 +206,9 @@ export default function Plants() {
     try {
       await exportPlantsXlsx(list);
     } catch (e) {
-      setExportErr(e instanceof Error ? e.message : "Could not create the Excel file.");
+      setExportErr(
+        e instanceof Error ? e.message : "Could not create the Excel file.",
+      );
     } finally {
       setExporting(false);
     }
@@ -234,7 +287,11 @@ export default function Plants() {
                   {view === id && (
                     <motion.span
                       layoutId="plants-view-pill"
-                      transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 500,
+                        damping: 36,
+                      }}
                       className="absolute inset-0 rounded-xl bg-[#e4ebe6] shadow-[3px_3px_6px_#b8c4bc,-3px_-3px_6px_#ffffff]"
                     />
                   )}
@@ -245,12 +302,28 @@ export default function Plants() {
           </div>
 
           {isPending ? (
-            <div className={cx("rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center text-mute", inset)} role="status">
+            <div
+              className={cx(
+                "rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center text-mute",
+                inset,
+              )}
+              role="status"
+            >
               Loading plants…
             </div>
           ) : isError ? (
-            <div className={cx("rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center", inset)} role="alert">
-              <p className="mb-4 text-red-700">{error instanceof Error ? error.message : "Could not load plants."}</p>
+            <div
+              className={cx(
+                "rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center",
+                inset,
+              )}
+              role="alert"
+            >
+              <p className="mb-4 text-red-700">
+                {error instanceof Error
+                  ? error.message
+                  : "Could not load plants."}
+              </p>
               <NeuButton onClick={() => void refetch()}>Try again</NeuButton>
             </div>
           ) : shown.length === 0 ? (
@@ -290,7 +363,9 @@ export default function Plants() {
 
         <div className="space-y-7">
           <Panel>
-            <h2 className="mb-4 text-base font-bold text-f900">Stock Overview</h2>
+            <h2 className="mb-4 text-base font-bold text-f900">
+              Stock Overview
+            </h2>
 
             {/* Dial: raised bezel, sunken inner face */}
             <div
@@ -305,31 +380,48 @@ export default function Plants() {
                   insetSm,
                 )}
               >
-                <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90 p-[10px]" aria-hidden>
-                  <circle cx="60" cy="60" r="52" fill="none" stroke="#fecaca" strokeWidth="11" />
+                <svg
+                  viewBox="0 0 120 120"
+                  className="absolute inset-0 -rotate-90 p-[10px]"
+                  aria-hidden
+                >
                   <circle
+                    cx="60"
+                    cy="60"
+                    r="52"
+                    fill="none"
+                    stroke="#fecaca"
+                    strokeWidth="11"
+                  />
+                  <motion.circle
                     cx="60"
                     cy="60"
                     r="52"
                     fill="none"
                     stroke="#f59e0b"
                     strokeWidth="11"
-                    strokeDasharray={`${seg(low + inS)} ${C}`}
+                    initial={{ strokeDasharray: `0 ${C}` }}
+                    animate={{ strokeDasharray: `${seg(low + inS)} ${C}` }}
+                    transition={{ ...snappy, delay: 0.05 }}
                   />
-                  <circle
+                  <motion.circle
                     cx="60"
                     cy="60"
                     r="52"
                     fill="none"
                     stroke="#1e9a56"
                     strokeWidth="11"
-                    strokeDasharray={`${seg(inS)} ${C}`}
-                    style={{ filter: "drop-shadow(0 0 3px rgba(30,154,86,.55))" }}
+                    initial={{ strokeDasharray: `0 ${C}` }}
+                    animate={{ strokeDasharray: `${seg(inS)} ${C}` }}
+                    transition={{ ...snappy, delay: 0.1 }}
+                    style={{
+                      filter: "drop-shadow(0 0 3px rgba(30,154,86,.55))",
+                    }}
                   />
                 </svg>
                 <p className="relative text-center">
                   <span className="num block text-2xl font-bold text-f900">
-                    {total.toLocaleString()}
+                    <Count value={total} />
                   </span>
                   <span className="text-[11px] text-mute">Total plants</span>
                 </p>
@@ -338,12 +430,19 @@ export default function Plants() {
 
             <ul className="mt-6 space-y-3 text-sm">
               {[
-                ["bg-f600 shadow-[0_0_6px_rgba(30,154,86,.55)]", "In stock", inS],
+                [
+                  "bg-f600 shadow-[0_0_6px_rgba(30,154,86,.55)]",
+                  "In stock",
+                  inS,
+                ],
                 ["bg-amber-500", "Low stock", low],
                 ["bg-red-300", "Out of stock", out],
-              ].map(([c, l, v]) => (
-                <li
+              ].map(([c, l, v], i) => (
+                <motion.li
                   key={String(l)}
+                  initial={{ opacity: 0, x: -12, scale: 0.96 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  transition={{ ...snappy, delay: 0.08 + i * 0.06 }}
                   className={cx(
                     "flex items-center gap-2.5 rounded-xl bg-[#e4ebe6] px-3.5 py-2.5 text-f900",
                     insetSm,
@@ -351,15 +450,20 @@ export default function Plants() {
                 >
                   <i className={`h-2.5 w-2.5 rounded-full ${c}`} />
                   {l}
-                  <b className="num ml-auto">{Number(v).toLocaleString()}</b>
-                </li>
+                  <b className="num ml-auto">
+                    <Count value={Number(v)} />
+                  </b>
+                </motion.li>
               ))}
             </ul>
           </Panel>
 
           <Panel className="space-y-4">
             <h2 className="text-base font-bold text-f900">Quick Actions</h2>
-            <NeuButton className="w-full justify-start" onClick={() => setImporting(true)}>
+            <NeuButton
+              className="w-full justify-start"
+              onClick={() => setImporting(true)}
+            >
               <Upload size={16} className="text-f600" />
               Import CSV
             </NeuButton>
@@ -386,11 +490,21 @@ export default function Plants() {
 
       {del.isError && (
         <p role="alert" className="mt-4 text-sm font-medium text-red-700">
-          {del.error instanceof Error ? del.error.message : "Could not delete the plant."}
+          {del.error instanceof Error
+            ? del.error.message
+            : "Could not delete the plant."}
         </p>
       )}
-      <ImportPlantsModal open={importing} onClose={() => setImporting(false)} onDone={() => void qc.invalidateQueries({ queryKey: ["plants"] })} />
-      <AddPlantForm open={adding} onClose={() => setAdding(false)} onSubmit={addPlant} />
+      <ImportPlantsModal
+        open={importing}
+        onClose={() => setImporting(false)}
+        onDone={() => void qc.invalidateQueries({ queryKey: ["plants"] })}
+      />
+      <AddPlantForm
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSubmit={addPlant}
+      />
     </div>
   );
 }

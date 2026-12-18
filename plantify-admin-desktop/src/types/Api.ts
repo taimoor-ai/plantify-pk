@@ -44,7 +44,7 @@ function message(err: unknown, fallback: string) {
 
 export async function login(body: { email: string; password: string }) {
   try {
-    const { data } = await api.post("/auth/login", body); // shortcut: route guessed, match it to your backend
+    const { data } = await api.post("/auth/admin/login", body); // shortcut: route guessed, match it to your backend
     const token = data.token ?? data.accessToken;
     if (!token) throw new Error("Server did not return a token.");
     localStorage.setItem(TOKEN_KEY, token);
