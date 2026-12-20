@@ -137,3 +137,12 @@ export async function deletePlant(id: string) {
     throw new Error(message(err, "Could not delete the plant."));
   }
 }
+// shortcut: assumes /inventory returns { data: [...] } like /plants does
+export async function getInventory(): Promise<any[]> {
+  try {
+    const { data } = await api.get("/inventory", { params: { limit: 200 } });
+    return data.data;
+  } catch (err) {
+    throw new Error(message(err, "Could not load inventory."));
+  }
+}

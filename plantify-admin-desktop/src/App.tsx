@@ -11,9 +11,9 @@ import {
   CalendarClock,
   Droplets,
   LayoutDashboard,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  ReceiptText,
   Search,
   Settings as Cog,
   ShoppingCart,
@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cx } from "./ui";
 import Dashboard from "./pages/Dashboard";
+import POS from "./pages/POS";
 import Plants from "./pages/Plants";
 import Orders from "./pages/Orders";
 import Irrigation from "./pages/Irrigation";
@@ -34,6 +35,7 @@ import NotificationBell from "./components/NotificationBell";
 
 const nav = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "pos", label: "POS", icon: ReceiptText },
   { id: "plants", label: "Plants & Inventory", icon: Sprout },
   { id: "orders", label: "Orders & Sales", icon: ShoppingCart },
   { id: "customers", label: "Customers", icon: Users },
@@ -208,6 +210,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
   const view = {
     dashboard: <Dashboard go={(p) => setPage(p as Id)} />,
+    pos: <POS />,
     plants: <Plants />,
     orders: <Orders />,
     customers: <Customers />,
@@ -275,13 +278,6 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                   label={expanded ? "Collapse" : "Expand"}
                   expanded={expanded}
                   onClick={() => setExpanded((o) => !o)}
-                />
-                <RailButton
-                  icon={LogOut}
-                  label="Log out"
-                  expanded={expanded}
-                  danger
-                  onClick={() => setConfirming(true)}
                 />
               </div>
             </motion.div>
