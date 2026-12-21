@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AnimatePresence,
   MotionConfig,
@@ -13,13 +13,17 @@ import {
   Banknote,
   Check,
   CreditCard,
+  Download,
   FileText,
   Leaf,
   Minus,
+  PackagePlus,
+  Pencil,
   Plus,
   Printer,
   ReceiptText,
   RefreshCw,
+  RotateCcw,
   Search,
   ShoppingBag,
   Smartphone,
@@ -28,9 +32,35 @@ import {
   X,
 } from "lucide-react";
 import { cx } from "../ui";
-import { plantsKey, usePlants, type PosPlant } from "../hooks/usePlants";
+import { inventoryKey, usePlants, type PosPlant } from "../hooks/usePlants";
+import {
+  BillStepError,
+  billToDoc,
+  cancelBill,
+  convertBillToSale,
+  saveBill,
+  type BillInput,
+  type PayMethod,
+  type ResumePoint,
+} from "../hooks/useBills";
+import {
+  BILL_PRINT_CSS,
+  BillBack,
+  BillFront,
+  downloadBillPdf,
+  formatBillDate,
+  type BillDoc,
+} from "../components/BillReceipt";
 
-type Line = { id: string; qty: number };
+/** A cart line. `price` overrides the inventory price for this bill; a line with `name` is a custom (non-inventory) item. */
+type Line = { id: string; qty: number; price?: number; name?: string };
+type CartView = {
+  id: string;
+  qty: number;
+  plant: PosPlant;
+  basePrice?: number;
+  custom: boolean;
+};
 type Mode = "sale" | "quotation";
 type Pay = "Cash" | "Card" | "Online";
 
@@ -60,9 +90,16 @@ const spring = { type: "spring", stiffness: 420, damping: 28 } as const;
 /* ---------------- Small pieces ---------------- */
 function Money({ value, prefix = "Rs " }: { value: number; prefix?: string }) {
   const mv = useMotionValue(value);
-  const text = useTransform(mv, (v) => `${prefix}${Math.round(v).toLocaleString()}`);
+  const text = useTransform(
+    mv,
+    (v) => `${prefix}${Math.round(v).toLocaleString()}`,
+  );
   useEffect(() => {
-    const c = animate(mv, value, { type: "spring", stiffness: 140, damping: 20 });
+    const c = animate(mv, value, {
+      type: "spring",
+      stiffness: 140,
+      damping: 20,
+    });
     return () => c.stop();
   }, [value, mv]);
   return <motion.span>{text}</motion.span>;
@@ -70,18 +107,49 @@ function Money({ value, prefix = "Rs " }: { value: number; prefix?: string }) {
 
 function StockBadge({ stock }: { stock: number }) {
   if (stock <= 0)
-    return <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-600">Out of stock</span>;
+    return (
+      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-600">
+        Out of stock
+      </span>
+    );
   if (stock <= 5)
-    return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Only {stock} left</span>;
-  return <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">{stock} in stock</span>;
+    return (
+      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+        Only {stock} left
+      </span>
+    );
+  return (
+    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+      {stock} in stock
+    </span>
+  );
 }
 
 /** Plant photo if it has one, otherwise a tinted tile with a leaf. */
-function Thumb({ plant, className, iconSize = 28 }: { plant: PosPlant; className: string; iconSize?: number }) {
+function Thumb({
+  plant,
+  className,
+  iconSize = 28,
+}: {
+  plant: PosPlant;
+  className: string;
+  iconSize?: number;
+}) {
   return (
-    <div className={cx("relative grid place-items-center overflow-hidden bg-gradient-to-br", tone(plant.category), className)}>
+    <div
+      className={cx(
+        "relative grid place-items-center overflow-hidden bg-gradient-to-br",
+        tone(plant.category),
+        className,
+      )}
+    >
       {plant.image ? (
-        <img src={plant.image} alt={plant.name} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={plant.image}
+          alt={plant.name}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       ) : (
         <Leaf size={iconSize} className="text-white/90 drop-shadow-sm" />
       )}
@@ -94,7 +162,12 @@ const rowVariants = {
   show: (i: number) => ({
     opacity: 1,
     x: 0,
-    transition: { type: "spring", stiffness: 320, damping: 26, delay: Math.min(i, 14) * 0.035 },
+    transition: {
+      type: "spring",
+      stiffness: 320,
+      damping: 26,
+      delay: Math.min(i, 14) * 0.035,
+    },
   }),
   exit: { opacity: 0, x: 28, transition: { duration: 0.15 } },
 };
@@ -151,21 +224,33 @@ function PlantRow({
         )}
       </AnimatePresence>
 
-      <Thumb plant={plant} className="h-12 w-12 shrink-0 rounded-xl" iconSize={20} />
+      <Thumb
+        plant={plant}
+        className="h-12 w-12 shrink-0 rounded-xl"
+        iconSize={20}
+      />
 
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold text-f900">{plant.name}</div>
-        <div className="truncate text-xs text-mute sm:hidden">{plant.category}</div>
+        <div className="truncate text-sm font-semibold text-f900">
+          {plant.name}
+        </div>
+        <div className="truncate text-xs text-mute sm:hidden">
+          {plant.category}
+        </div>
         <div className="mt-0.5 md:hidden">
           <StockBadge stock={plant.stock} />
         </div>
       </div>
 
       <div className={COL.category}>
-        <span className="rounded-full bg-white/60 px-2.5 py-1 text-xs text-f900">{plant.category}</span>
+        <span className="rounded-full bg-white/60 px-2.5 py-1 text-xs text-f900">
+          {plant.category}
+        </span>
       </div>
 
-      <div className={cx(COL.price, "text-sm font-bold text-f900")}>{rs(plant.price)}</div>
+      <div className={cx(COL.price, "text-sm font-bold text-f900")}>
+        {rs(plant.price)}
+      </div>
 
       <div className={COL.stock}>
         <StockBadge stock={plant.stock} />
@@ -174,7 +259,13 @@ function PlantRow({
       <div className={COL.action}>
         <AnimatePresence mode="wait" initial={false}>
           {out ? (
-            <motion.span key="out" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-xs text-mute">
+            <motion.span
+              key="out"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="text-xs text-mute"
+            >
               Unavailable
             </motion.span>
           ) : inCart === 0 ? (
@@ -200,9 +291,18 @@ function PlantRow({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={spring}
-              className={cx("flex items-center gap-1 rounded-full px-1 py-1", surface, inset)}
+              className={cx(
+                "flex items-center gap-1 rounded-full px-1 py-1",
+                surface,
+                inset,
+              )}
             >
-              <motion.button whileTap={{ scale: 0.8 }} onClick={() => onChange(-1)} aria-label={`Decrease ${plant.name}`} className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70">
+              <motion.button
+                whileTap={{ scale: 0.8 }}
+                onClick={() => onChange(-1)}
+                aria-label={`Decrease ${plant.name}`}
+                className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70"
+              >
                 <Minus size={14} />
               </motion.button>
               <motion.span
@@ -214,7 +314,13 @@ function PlantRow({
               >
                 {inCart}
               </motion.span>
-              <motion.button whileTap={{ scale: 0.8 }} onClick={() => onChange(1)} disabled={maxed} aria-label={`Increase ${plant.name}`} className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-30">
+              <motion.button
+                whileTap={{ scale: 0.8 }}
+                onClick={() => onChange(1)}
+                disabled={maxed}
+                aria-label={`Increase ${plant.name}`}
+                className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-30"
+              >
                 <Plus size={14} />
               </motion.button>
             </motion.div>
@@ -247,7 +353,11 @@ function SkeletonList() {
           initial={{ opacity: 0 }}
           animate={{ opacity: [0.5, 1, 0.5] }}
           transition={{ repeat: Infinity, duration: 1.4, delay: i * 0.08 }}
-          className={cx("flex h-[68px] items-center gap-3 rounded-2xl p-2.5", surface, raisedSm)}
+          className={cx(
+            "flex h-[68px] items-center gap-3 rounded-2xl p-2.5",
+            surface,
+            raisedSm,
+          )}
         >
           <div className="h-12 w-12 rounded-xl bg-black/5" />
           <div className="flex-1 space-y-2">
@@ -261,10 +371,214 @@ function SkeletonList() {
   );
 }
 
+/** Click the price to edit it for this bill only. Enter saves, Esc cancels. */
+function PriceEditor({
+  price,
+  base,
+  onChange,
+}: {
+  price: number;
+  base?: number; // inventory price; undefined for custom items
+  onChange: (v: number | undefined) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState("");
+  const skip = useRef(false);
+  const edited = base !== undefined && price !== base;
+
+  const commit = () => {
+    setEditing(false);
+    if (skip.current) return;
+    const n = Number(val);
+    if (val.trim() === "" || !Number.isFinite(n) || n < 0) return;
+    onChange(base !== undefined && n === base ? undefined : n);
+  };
+
+  if (editing)
+    return (
+      <span className="flex items-center gap-1 text-xs">
+        <span className="text-mute">Rs</span>
+        <input
+          autoFocus
+          type="number"
+          min={0}
+          inputMode="decimal"
+          value={val}
+          aria-label="Unit price"
+          onChange={(e) => setVal(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              skip.current = true;
+              setEditing(false);
+            }
+          }}
+          className={cx(
+            "h-6 w-20 rounded-md px-1.5 text-xs text-f900 outline-none focus:ring-2 focus:ring-f600/40",
+            surface,
+            inset,
+          )}
+        />
+      </span>
+    );
+
+  return (
+    <span className="flex items-center gap-1.5 text-xs">
+      <button
+        type="button"
+        onClick={() => {
+          skip.current = false;
+          setVal(String(price));
+          setEditing(true);
+        }}
+        aria-label="Edit price"
+        title="Edit price for this bill"
+        className={cx(
+          "group flex cursor-pointer items-center gap-1 hover:text-f600",
+          edited ? "text-amber-700" : "text-mute",
+        )}
+      >
+        {edited && <span className="line-through opacity-60">{rs(base!)}</span>}
+        <span className={cx(edited && "font-semibold")}>{rs(price)} each</span>
+        <Pencil size={11} className="opacity-60 group-hover:opacity-100" />
+      </button>
+      {edited && (
+        <button
+          type="button"
+          onClick={() => onChange(undefined)}
+          aria-label="Reset price"
+          title="Back to inventory price"
+          className="cursor-pointer text-mute hover:text-f600"
+        >
+          <RotateCcw size={11} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Adds an item that is not in the inventory to this bill only. */
+function CustomItemForm({
+  onAdd,
+  onClose,
+}: {
+  onAdd: (i: { name: string; price: number; qty: number }) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [qty, setQty] = useState("1");
+  const [err, setErr] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+  const field = cx(
+    "h-10 w-full rounded-xl px-3 text-sm text-f900 outline-none placeholder:text-mute focus:ring-2 focus:ring-f600/40",
+    surface,
+    inset,
+  );
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const n = name.trim();
+    const p = Number(price);
+    const q = Math.floor(Number(qty));
+    if (!n) return setErr("Enter an item name.");
+    if (price.trim() === "" || !Number.isFinite(p) || p < 0)
+      return setErr("Enter a valid price.");
+    if (!Number.isFinite(q) || q < 1)
+      return setErr("Quantity must be at least 1.");
+    onAdd({ name: n, price: p, qty: q });
+    setName("");
+    setPrice("");
+    setQty("1");
+    setErr("");
+    nameRef.current?.focus(); // stay open so several items can be added in a row
+  };
+
+  return (
+    <motion.form
+      onSubmit={submit}
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: "auto", opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      className="-mx-2 -my-2 overflow-hidden px-2 py-2"
+    >
+      <div className={cx("rounded-3xl p-4", surface, raisedSm)}>
+        <div className="mb-1 flex items-center justify-between">
+          <span className="flex items-center gap-2 text-sm font-semibold text-f900">
+            <PackagePlus size={16} /> Custom item
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close custom item form"
+            className="cursor-pointer text-mute hover:text-f900"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <p className="mb-3 text-xs text-mute">
+          For a plant or item that is not in the inventory. It is added to this
+          bill only.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-[1fr_130px_90px_auto]">
+          <input
+            ref={nameRef}
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Item name"
+            aria-label="Item name"
+            className={field}
+          />
+          <input
+            type="number"
+            min={0}
+            inputMode="decimal"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="Price (Rs)"
+            aria-label="Price"
+            className={field}
+          />
+          <input
+            type="number"
+            min={1}
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            placeholder="Qty"
+            aria-label="Quantity"
+            className={field}
+          />
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            type="submit"
+            className="h-10 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-5 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(34,197,94,.45)]"
+          >
+            Add to bill
+          </motion.button>
+        </div>
+        {err && (
+          <p role="alert" className="mt-2 text-xs text-red-600">
+            {err}
+          </p>
+        )}
+      </div>
+    </motion.form>
+  );
+}
+
 /* ---------------- Page ---------------- */
 export default function POS() {
   const qc = useQueryClient();
-  const { data: plants = [], isPending, isError, error, refetch, isFetching } = usePlants();
+  const {
+    data: plants = [],
+    isPending,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = usePlants();
 
   const [cart, setCart] = useState<Line[]>([]);
   const [mode, setMode] = useState<Mode>("sale");
@@ -272,24 +586,27 @@ export default function POS() {
   const [q, setQ] = useState("");
   const [customer, setCustomer] = useState("");
   const [discount, setDiscount] = useState(0);
-  const [tax, setTax] = useState(0);
+  const [delivery, setDelivery] = useState(0);
   const [pay, setPay] = useState<Pay>("Cash");
-  const [counters, setCounters] = useState({ sale: 1, quotation: 1 });
-  const [doc, setDoc] = useState<null | {
-    no: string;
-    mode: Mode;
-    date: string;
-    customer: string;
-    pay: Pay;
-    lines: { name: string; qty: number; price: number }[];
-    subtotal: number;
-    disc: number;
-    taxAmt: number;
-    total: number;
-  }>(null);
+  const [doc, setDoc] = useState<BillDoc | null>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [showCustom, setShowCustom] = useState(false);
+  const customSeq = useRef(0);
+  const [saveError, setSaveError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [confirmVoid, setConfirmVoid] = useState(false);
+  const failedRef = useRef<ResumePoint | null>(null); // a draft that exists on the server but is not finished
 
-  const byId = useMemo(() => Object.fromEntries(plants.map((p) => [p.id, p])), [plants]);
-  const categories = useMemo(() => ["All", ...Array.from(new Set(plants.map((p) => p.category))).sort()], [plants]);
+  const byId = useMemo(
+    () => Object.fromEntries(plants.map((p) => [p.id, p])),
+    [plants],
+  );
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(plants.map((p) => p.category))).sort()],
+    [plants],
+  );
 
   // If the category vanished after a refetch, fall back to All.
   useEffect(() => {
@@ -297,13 +614,33 @@ export default function POS() {
   }, [categories, category]);
 
   // Cart lines resolved against the latest server data (drops removed plants, clamps to stock).
+  // Price overrides and custom items are applied here, so totals and the bill always use the edited price.
   const lines = useMemo(
     () =>
-      cart.flatMap((l) => {
-        const plant = byId[l.id];
-        if (!plant) return [];
-        const qty = Math.min(l.qty, plant.stock);
-        return qty > 0 ? [{ id: l.id, qty, plant }] : [];
+      cart.flatMap<CartView>((l) => {
+        if (l.name) {
+          const plant: PosPlant = {
+            id: l.id,
+            name: l.name,
+            category: "Custom",
+            price: l.price ?? 0,
+            stock: Infinity,
+          };
+          return [{ id: l.id, qty: l.qty, plant, custom: true }];
+        }
+        const base = byId[l.id];
+        if (!base) return [];
+        const qty = Math.min(l.qty, base.stock);
+        if (qty <= 0) return [];
+        return [
+          {
+            id: l.id,
+            qty,
+            plant: { ...base, price: l.price ?? base.price },
+            basePrice: base.price,
+            custom: false,
+          },
+        ];
       }),
     [cart, byId],
   );
@@ -320,80 +657,218 @@ export default function POS() {
     setCart((c) => {
       const stock = byId[id]?.stock ?? 0;
       const cur = c.find((l) => l.id === id);
-      if (cur) return cur.qty >= stock ? c : c.map((l) => (l.id === id ? { ...l, qty: l.qty + 1 } : l));
+      if (cur)
+        return cur.qty >= stock
+          ? c
+          : c.map((l) => (l.id === id ? { ...l, qty: l.qty + 1 } : l));
       return stock > 0 ? [...c, { id, qty: 1 }] : c;
     });
 
   const change = (id: string, d: number) =>
     setCart((c) =>
       c
-        .map((l) => (l.id === id ? { ...l, qty: Math.min(byId[id]?.stock ?? 0, l.qty + d) } : l))
+        .map((l) =>
+          l.id === id
+            ? {
+                ...l,
+                qty: l.name
+                  ? l.qty + d
+                  : Math.min(byId[id]?.stock ?? 0, l.qty + d),
+              }
+            : l,
+        )
         .filter((l) => l.qty > 0),
     );
 
   const remove = (id: string) => setCart((c) => c.filter((l) => l.id !== id));
 
+  // undefined = go back to the inventory price
+  const setPrice = (id: string, price: number | undefined) =>
+    setCart((c) => c.map((l) => (l.id === id ? { ...l, price } : l)));
+
+  const addCustom = ({
+    name,
+    price,
+    qty,
+  }: {
+    name: string;
+    price: number;
+    qty: number;
+  }) => {
+    const id = `custom-${Date.now()}-${++customSeq.current}`;
+    setCart((c) => [...c, { id, qty, price, name }]);
+  };
+
   const totals = useMemo(() => {
     const subtotal = lines.reduce((s, l) => s + l.plant.price * l.qty, 0);
     const disc = (subtotal * Math.min(100, Math.max(0, discount))) / 100;
-    const taxable = subtotal - disc;
-    const taxAmt = (taxable * Math.min(100, Math.max(0, tax))) / 100;
-    return { subtotal, disc, taxAmt, total: taxable + taxAmt };
-  }, [lines, discount, tax]);
+    return { subtotal, disc, delivery, total: subtotal - disc + delivery };
+  }, [lines, discount, delivery]);
 
   const itemCount = lines.reduce((s, l) => s + l.qty, 0);
 
-  const generate = () => {
-    // TODO: POST the bill / quotation to your backend. For bills the server should reduce stock,
-    // then call qc.invalidateQueries({ queryKey: plantsKey }) instead of the optimistic update below.
-    const no = `${mode === "sale" ? "INV" : "QT"}-${String(counters[mode]).padStart(4, "0")}`;
-    setDoc({
-      no,
-      mode,
-      date: new Date().toLocaleString(),
-      customer: customer.trim() || "Walk-in customer",
-      pay,
-      lines: lines.map((l) => ({ name: l.plant.name, qty: l.qty, price: l.plant.price })),
-      ...totals,
-    });
-    setCounters((c) => ({ ...c, [mode]: c[mode] + 1 }));
-    if (mode === "sale") {
-      // Optimistic only: the next refetch restores real server stock until the bill is saved server-side.
-      qc.setQueryData<any[]>(plantsKey, (old) =>
-        old?.map((p) => {
-          const l = lines.find((x) => x.id === String(p._id ?? p.id));
-          if (!l) return p;
-          const key = ["stock", "quantity", "qty", "available"].find((k) => k in p) ?? "quantity";
-          return { ...p, [key]: Number(p[key] ?? 0) - l.qty };
-        }),
+  const billInput = useMemo<BillInput>(
+    () => ({
+      type: mode,
+      customerName: customer.trim() || "Walk-in Customer",
+      items: lines.map((l) => ({
+        plantId: l.custom ? undefined : l.id,
+        name: l.plant.name,
+        quantity: l.qty,
+        unitPrice: l.plant.price,
+      })),
+      discountAmount: Math.round(totals.disc * 100) / 100,
+      deliveryCharge: delivery,
+    }),
+    [mode, customer, lines, totals.disc, delivery],
+  );
+  //  console.log("billInput", billInput);
+  // Editing the bill after a failed save abandons the unfinished draft, so retry never mixes two versions.
+  const cartKey = JSON.stringify([cart, discount, delivery, mode, customer]);
+  useEffect(() => {
+    const f = failedRef.current;
+    if (f?.billId) cancelBill(f.billId, "Abandoned draft").catch(() => {});
+    failedRef.current = null;
+    setSaveError("");
+  }, [cartKey]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const snapshot = {
+        mode,
+        pay,
+        customer: billInput.customerName,
+        totals,
+        docLines: lines.map((l) => ({
+          name: l.plant.name,
+          category: l.custom ? undefined : l.plant.category,
+          qty: l.qty,
+          price: l.plant.price,
+        })),
+      };
+
+      const res = await saveBill(billInput, {
+        pay: pay.toLowerCase() as PayMethod,
+        total: Math.round(totals.total * 100) / 100,
+        resume: failedRef.current ?? undefined,
+      });
+      return { ...res, snapshot };
+    },
+    onSuccess: ({ bill, shareUrl, billId, snapshot }) => {
+      failedRef.current = null;
+      setSaveError("");
+      setActionError("");
+      setDoc(
+        billToDoc(
+          bill,
+          {
+            id: billId,
+            mode: snapshot.mode,
+            date: formatBillDate(),
+            customer: snapshot.customer,
+            pay: snapshot.pay,
+            lines: snapshot.docLines,
+            ...snapshot.totals,
+          },
+          shareUrl,
+        ),
       );
+      // the server reduced the stock when the bill was confirmed
+      if (snapshot.mode === "sale")
+        qc.invalidateQueries({ queryKey: inventoryKey });
+    },
+    onError: (e) => {
+      if (e instanceof BillStepError) {
+        failedRef.current = e.billId
+          ? { billId: e.billId, step: e.step }
+          : null;
+        setSaveError(
+          e.billId
+            ? `${e.message} The bill is saved as a draft, so tap Retry to continue.`
+            : e.message,
+        );
+      } else {
+        setSaveError(
+          e instanceof Error ? e.message : "Could not save the bill.",
+        );
+      }
+    },
+  });
+
+  const convert = useMutation({
+    mutationFn: () => {
+      if (!doc?.id) throw new Error("This quotation has not been saved yet.");
+      return convertBillToSale(
+        doc.id,
+        pay.toLowerCase() as PayMethod,
+        doc.total,
+      );
+    },
+    onSuccess: ({ bill, shareUrl }) => {
+      setActionError("");
+      setDoc((d) =>
+        d ? billToDoc(bill, { ...d, mode: "sale", pay }, shareUrl) : d,
+      );
+      qc.invalidateQueries({ queryKey: inventoryKey });
+    },
+    onError: (e: Error) => setActionError(e.message),
+  });
+
+  const voidBill = useMutation({
+    mutationFn: () => {
+      if (!doc?.id) throw new Error("Nothing to void.");
+      return cancelBill(doc.id, "Voided from POS");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: inventoryKey }); // stock comes back when a bill is cancelled
+      reset();
+    },
+    onError: (e: Error) => setActionError(e.message),
+  });
+
+  const generate = () => save.mutate();
+
+  const download = async () => {
+    if (!doc || !frontRef.current || !backRef.current) return;
+    setDownloading(true);
+    try {
+      await downloadBillPdf([frontRef.current, backRef.current], doc.no);
+    } catch (e) {
+      console.error("PDF download failed", e);
+    } finally {
+      setDownloading(false);
     }
   };
 
   const reset = () => {
     setDoc(null);
+    setActionError("");
+    setConfirmVoid(false);
     setCart([]);
     setCustomer("");
     setDiscount(0);
-    setTax(0);
+    setDelivery(0);
     setPay("Cash");
   };
 
   return (
     <MotionConfig reducedMotion="user">
-      <style>{`@media print{body *{visibility:hidden}#pos-print,#pos-print *{visibility:visible}#pos-print{position:fixed;inset:0;margin:0!important;max-width:none!important;box-shadow:none!important;border-radius:0!important}.no-print{display:none!important}}`}</style>
-
       <div className="grid items-start gap-5 p-3 lg:grid-cols-[minmax(0,1fr)_390px]">
         {/* ---------- Plant list ---------- */}
         <section className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <div>
               <h1 className="text-xl font-bold text-f900">Point of sale</h1>
-              <p className="text-xs text-mute">Tap a plant to add it to the bill</p>
+              <p className="text-xs text-mute">
+                Tap a plant to add it to the bill
+              </p>
             </div>
             <div className="ml-auto flex w-full items-center gap-3 sm:w-auto">
               <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-                <Search size={16} className="absolute top-1/2 left-4 -translate-y-1/2 text-mute" />
+                <Search
+                  size={16}
+                  className="absolute top-1/2 left-4 -translate-y-1/2 text-mute"
+                />
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -406,19 +881,53 @@ export default function POS() {
                 />
               </label>
               <button
+                onClick={() => setShowCustom((v) => !v)}
+                aria-pressed={showCustom}
+                className={cx(
+                  "flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-all",
+                  surface,
+                  showCustom
+                    ? cx(inset, "text-f600")
+                    : cx(raisedSm, "text-f900 hover:text-f600"),
+                )}
+              >
+                <PackagePlus size={16} />
+                <span className="hidden sm:inline">Custom item</span>
+              </button>
+              <button
                 onClick={() => refetch()}
                 aria-label="Refresh plants"
                 title="Refresh plants"
-                className={cx("grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-f900 hover:text-f600 active:shadow-none", surface, raisedSm)}
+                className={cx(
+                  "grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-f900 hover:text-f600 active:shadow-none",
+                  surface,
+                  raisedSm,
+                )}
               >
-                <RefreshCw size={16} className={cx(isFetching && "animate-spin")} />
+                <RefreshCw
+                  size={16}
+                  className={cx(isFetching && "animate-spin")}
+                />
               </button>
             </div>
           </div>
 
+          <AnimatePresence initial={false}>
+            {showCustom && (
+              <CustomItemForm
+                onAdd={addCustom}
+                onClose={() => setShowCustom(false)}
+              />
+            )}
+          </AnimatePresence>
+
           {/* Category pills with a sliding highlight */}
           {!isPending && !isError && (
-            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Plant category">
+            <div
+              className="flex gap-2 overflow-x-auto pb-1"
+              role="tablist"
+              aria-label="Plant category"
+            >
               {categories.map((c) => (
                 <button
                   key={c}
@@ -447,8 +956,16 @@ export default function POS() {
           {isPending && <SkeletonList />}
 
           {isError && (
-            <div className={cx("grid place-items-center gap-3 rounded-3xl p-10 text-center", surface, raisedSm)}>
-              <p className="text-sm text-f900">{(error as Error)?.message ?? "Could not load plants."}</p>
+            <div
+              className={cx(
+                "grid place-items-center gap-3 rounded-3xl p-10 text-center",
+                surface,
+                raisedSm,
+              )}
+            >
+              <p className="text-sm text-f900">
+                {(error as Error)?.message ?? "Could not load plants."}
+              </p>
               <button
                 onClick={() => refetch()}
                 className="h-10 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-5 text-sm font-semibold text-white"
@@ -491,7 +1008,13 @@ export default function POS() {
         </section>
 
         {/* ---------- Bill / quotation ---------- */}
-        <aside className={cx("flex flex-col gap-4 rounded-[28px] p-4 lg:sticky lg:top-1", surface, raised)}>
+        <aside
+          className={cx(
+            "flex flex-col gap-4 rounded-[28px] p-4 lg:sticky lg:top-1",
+            surface,
+            raised,
+          )}
+        >
           <div className={cx("relative flex rounded-full p-1", surface, inset)}>
             {(["sale", "quotation"] as Mode[]).map((m) => (
               <button
@@ -510,7 +1033,11 @@ export default function POS() {
                   />
                 )}
                 <span className="relative flex items-center gap-2">
-                  {m === "sale" ? <ReceiptText size={15} /> : <FileText size={15} />}
+                  {m === "sale" ? (
+                    <ReceiptText size={15} />
+                  ) : (
+                    <FileText size={15} />
+                  )}
                   {m === "sale" ? "Bill" : "Quotation"}
                 </span>
               </button>
@@ -518,12 +1045,19 @@ export default function POS() {
           </div>
 
           <label className="relative">
-            <User size={15} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-mute" />
+            <User
+              size={15}
+              className="absolute top-1/2 left-3.5 -translate-y-1/2 text-mute"
+            />
             <input
               value={customer}
               onChange={(e) => setCustomer(e.target.value)}
               placeholder="Customer name or phone"
-              className={cx("h-10 w-full rounded-xl pr-3 pl-9 text-sm outline-none placeholder:text-mute focus:ring-2 focus:ring-f600/40", surface, inset)}
+              className={cx(
+                "h-10 w-full rounded-xl pr-3 pl-9 text-sm outline-none placeholder:text-mute focus:ring-2 focus:ring-f600/40",
+                surface,
+                inset,
+              )}
             />
           </label>
 
@@ -541,7 +1075,10 @@ export default function POS() {
               </motion.span>
             </div>
             {lines.length > 0 && (
-              <button onClick={() => setCart([])} className="cursor-pointer text-xs text-mute hover:text-red-500">
+              <button
+                onClick={() => setCart([])}
+                className="cursor-pointer text-xs text-mute hover:text-red-500"
+              >
                 Clear all
               </button>
             )}
@@ -558,13 +1095,20 @@ export default function POS() {
                   exit={{ opacity: 0 }}
                   className="grid place-items-center gap-2 py-8 text-center text-sm text-mute"
                 >
-                  <motion.span animate={{ y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 2.4, ease: "easeInOut" }}>
+                  <motion.span
+                    animate={{ y: [0, -5, 0] }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 2.4,
+                      ease: "easeInOut",
+                    }}
+                  >
                     <Leaf size={26} />
                   </motion.span>
-                  Pick a plant from the list to start.
+                  Pick a plant from the list, or add a custom item.
                 </motion.div>
               )}
-              {lines.map(({ id, qty, plant: p }) => (
+              {lines.map(({ id, qty, plant: p, basePrice, custom }) => (
                 <motion.div
                   key={id}
                   layout
@@ -572,25 +1116,72 @@ export default function POS() {
                   animate={{ opacity: 1, x: 0, scale: 1 }}
                   exit={{ opacity: 0, x: -40, scale: 0.9 }}
                   transition={spring}
-                  className={cx("flex items-center gap-2.5 rounded-2xl p-2 text-sm", surface, raisedSm)}
+                  className={cx(
+                    "flex items-center gap-2.5 rounded-2xl p-2 text-sm",
+                    surface,
+                    raisedSm,
+                  )}
                 >
-                  <Thumb plant={p} className="h-10 w-10 shrink-0 rounded-xl" iconSize={18} />
+                  <Thumb
+                    plant={p}
+                    className="h-10 w-10 shrink-0 rounded-xl"
+                    iconSize={18}
+                  />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium text-f900">{p.name}</div>
-                    <div className="text-xs text-mute">{rs(p.price)} each</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate font-medium text-f900">
+                        {p.name}
+                      </span>
+                      {custom && (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                          Custom
+                        </span>
+                      )}
+                    </div>
+                    <PriceEditor
+                      price={p.price}
+                      base={basePrice}
+                      onChange={(v) => setPrice(id, v)}
+                    />
                   </div>
-                  <div className={cx("flex items-center gap-1 rounded-full px-1 py-0.5", surface, inset)}>
-                    <motion.button whileTap={{ scale: 0.8 }} onClick={() => change(id, -1)} aria-label={`Decrease ${p.name}`} className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70">
+                  <div
+                    className={cx(
+                      "flex items-center gap-1 rounded-full px-1 py-0.5",
+                      surface,
+                      inset,
+                    )}
+                  >
+                    <motion.button
+                      whileTap={{ scale: 0.8 }}
+                      onClick={() => change(id, -1)}
+                      aria-label={`Decrease ${p.name}`}
+                      className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70"
+                    >
                       <Minus size={13} />
                     </motion.button>
-                    <motion.span key={qty} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="w-5 text-center text-xs font-bold">
+                    <motion.span
+                      key={qty}
+                      initial={{ y: -6, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      className="w-5 text-center text-xs font-bold"
+                    >
                       {qty}
                     </motion.span>
-                    <motion.button whileTap={{ scale: 0.8 }} onClick={() => change(id, 1)} disabled={qty >= p.stock} aria-label={`Increase ${p.name}`} className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-30">
+                    <motion.button
+                      whileTap={{ scale: 0.8 }}
+                      onClick={() => change(id, 1)}
+                      disabled={qty >= p.stock}
+                      aria-label={`Increase ${p.name}`}
+                      className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-f900 hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
                       <Plus size={13} />
                     </motion.button>
                   </div>
-                  <button onClick={() => remove(id)} aria-label={`Remove ${p.name}`} className="cursor-pointer p-1 text-mute hover:text-red-500">
+                  <button
+                    onClick={() => remove(id)}
+                    aria-label={`Remove ${p.name}`}
+                    className="cursor-pointer p-1 text-mute hover:text-red-500"
+                  >
                     <Trash2 size={14} />
                   </button>
                 </motion.div>
@@ -602,13 +1193,34 @@ export default function POS() {
           <div className="grid grid-cols-2 gap-3 text-xs text-mute">
             <label>
               Discount (%)
-              <input type="number" min={0} max={100} value={discount || ""} placeholder="0" onChange={(e) => setDiscount(+e.target.value)}
-                className={cx("mt-1 h-9 w-full rounded-lg px-2.5 text-sm text-f900 outline-none focus:ring-2 focus:ring-f600/40", surface, inset)} />
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={discount || ""}
+                placeholder="0"
+                onChange={(e) => setDiscount(+e.target.value)}
+                className={cx(
+                  "mt-1 h-9 w-full rounded-lg px-2.5 text-sm text-f900 outline-none focus:ring-2 focus:ring-f600/40",
+                  surface,
+                  inset,
+                )}
+              />
             </label>
             <label>
-              Tax (%)
-              <input type="number" min={0} max={100} value={tax || ""} placeholder="0" onChange={(e) => setTax(+e.target.value)}
-                className={cx("mt-1 h-9 w-full rounded-lg px-2.5 text-sm text-f900 outline-none focus:ring-2 focus:ring-f600/40", surface, inset)} />
+              Delivery (Rs)
+              <input
+                type="number"
+                min={0}
+                value={delivery || ""}
+                placeholder="0"
+                onChange={(e) => setDelivery(Math.max(0, +e.target.value))}
+                className={cx(
+                  "mt-1 h-9 w-full rounded-lg px-2.5 text-sm text-f900 outline-none focus:ring-2 focus:ring-f600/40",
+                  surface,
+                  inset,
+                )}
+              />
             </label>
           </div>
 
@@ -622,14 +1234,22 @@ export default function POS() {
                 className="overflow-hidden"
               >
                 <div className="grid grid-cols-3 gap-2 p-1">
-                  {([["Cash", Banknote], ["Card", CreditCard], ["Online", Smartphone]] as const).map(([name, Icon]) => (
+                  {(
+                    [
+                      ["Cash", Banknote],
+                      ["Card", CreditCard],
+                      ["Online", Smartphone],
+                    ] as const
+                  ).map(([name, Icon]) => (
                     <button
                       key={name}
                       onClick={() => setPay(name)}
                       className={cx(
                         "flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-all",
                         surface,
-                        pay === name ? cx(inset, "text-f600") : cx(raisedSm, "text-f900"),
+                        pay === name
+                          ? cx(inset, "text-f600")
+                          : cx(raisedSm, "text-f900"),
                       )}
                     >
                       <Icon size={14} /> {name}
@@ -642,121 +1262,283 @@ export default function POS() {
 
           {/* Totals */}
           <div className="space-y-1.5 border-t border-black/10 pt-3 text-sm">
-            <div className="flex justify-between text-mute"><span>Subtotal</span><Money value={totals.subtotal} /></div>
-            <div className="flex justify-between text-mute"><span>Discount</span><Money value={-totals.disc} prefix="− Rs " /></div>
-            <div className="flex justify-between text-mute"><span>Tax</span><Money value={totals.taxAmt} /></div>
+            <div className="flex justify-between text-mute">
+              <span>Subtotal</span>
+              <Money value={totals.subtotal} />
+            </div>
+            <div className="flex justify-between text-mute">
+              <span>Discount</span>
+              <Money value={-totals.disc} prefix="− Rs " />
+            </div>
+            <div className="flex justify-between text-mute">
+              <span>Delivery</span>
+              <Money value={totals.delivery} />
+            </div>
             <div className="flex justify-between pt-1 text-lg font-bold text-f900">
-              <span>Total</span><Money value={totals.total} />
+              <span>Total</span>
+              <Money value={totals.total} />
             </div>
           </div>
+
+          {saveError && (
+            <p
+              role="alert"
+              className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {saveError}
+            </p>
+          )}
 
           <motion.button
             whileHover={lines.length ? { scale: 1.02 } : undefined}
             whileTap={lines.length ? { scale: 0.97 } : undefined}
-            disabled={!lines.length}
+            disabled={!lines.length || save.isPending}
             onClick={generate}
             className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-b from-green-500 to-green-600 font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
           >
-            {mode === "sale" ? <ReceiptText size={17} /> : <FileText size={17} />}
-            {mode === "sale" ? "Generate bill" : "Generate quotation"}
+            {save.isPending ? (
+              <RefreshCw size={17} className="animate-spin" />
+            ) : mode === "sale" ? (
+              <ReceiptText size={17} />
+            ) : (
+              <FileText size={17} />
+            )}
+            {save.isPending
+              ? "Saving…"
+              : saveError
+                ? "Retry"
+                : mode === "sale"
+                  ? "Generate bill"
+                  : "Generate quotation"}
           </motion.button>
         </aside>
       </div>
 
-      {/* ---------- Generated document ---------- */}
+      {/* ---------- Bill preview, print and download ---------- */}
       {createPortal(
-        <AnimatePresence>
-          {doc && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/40 p-4 backdrop-blur-sm"
-              onClick={() => setDoc(null)}
-            >
+        <>
+          <AnimatePresence>
+            {doc && (
               <motion.div
-                id="pos-print"
-                initial={{ y: 40, scale: 0.94, opacity: 0 }}
-                animate={{ y: 0, scale: 1, opacity: 1 }}
-                exit={{ y: 20, scale: 0.96, opacity: 0 }}
-                transition={spring}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-3xl bg-white p-6 text-f900 shadow-2xl"
+                key="bill-preview"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[100] overflow-y-auto bg-black/45 backdrop-blur-sm"
+                onClick={reset}
               >
-                <div className="no-print mb-4 flex items-center justify-between">
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ ...spring, delay: 0.15 }}
-                    className="grid h-10 w-10 place-items-center rounded-full bg-green-500 text-white"
+                <div className="grid min-h-full place-items-center p-4">
+                  <motion.div
+                    initial={{ y: 40, scale: 0.96, opacity: 0 }}
+                    animate={{ y: 0, scale: 1, opacity: 1 }}
+                    exit={{ y: 20, scale: 0.97, opacity: 0 }}
+                    transition={spring}
+                    onClick={(e) => e.stopPropagation()}
+                    className={cx(
+                      "w-full max-w-[860px] rounded-[28px] p-5",
+                      surface,
+                      raised,
+                    )}
                   >
-                    <Check size={20} />
-                  </motion.span>
-                  <button onClick={() => setDoc(null)} aria-label="Close" className="cursor-pointer text-mute hover:text-f900">
-                    <X size={18} />
-                  </button>
-                </div>
-
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-lg font-bold">Plantify</div>
-                    <div className="text-xs text-mute">{doc.mode === "sale" ? "Bill" : "Quotation"}</div>
-                  </div>
-                  <div className="text-right text-xs text-mute">
-                    <div className="text-sm font-semibold text-f900">{doc.no}</div>
-                    <div>{doc.date}</div>
-                  </div>
-                </div>
-
-                <div className="mt-4 text-sm">
-                  <span className="text-mute">To: </span>{doc.customer}
-                </div>
-
-                <table className="mt-4 w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-black/10 text-left text-xs text-mute">
-                      <th className="py-1.5 font-medium">Plant</th>
-                      <th className="py-1.5 text-center font-medium">Qty</th>
-                      <th className="py-1.5 text-right font-medium">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {doc.lines.map((l, i) => (
-                      <motion.tr
-                        key={`${l.name}-${i}`}
-                        initial={{ opacity: 0, x: -12 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.12 + i * 0.05 }}
-                        className="border-b border-black/5"
+                    <div className="flex items-center gap-3">
+                      <motion.span
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ ...spring, delay: 0.15 }}
+                        className="grid h-10 w-10 place-items-center rounded-full bg-green-500 text-white"
                       >
-                        <td className="py-1.5">{l.name}</td>
-                        <td className="py-1.5 text-center">{l.qty}</td>
-                        <td className="py-1.5 text-right">{rs(l.price * l.qty)}</td>
-                      </motion.tr>
-                    ))}
-                  </tbody>
-                </table>
+                        <Check size={20} />
+                      </motion.span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-base font-bold text-f900">
+                          {doc.mode === "sale"
+                            ? "Bill ready"
+                            : "Quotation ready"}
+                        </div>
+                        <div className="flex items-center gap-2 truncate text-xs text-mute">
+                          {doc.no}
+                          {doc.status && (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-700 capitalize">
+                              {doc.status}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        onClick={reset}
+                        aria-label="Close"
+                        className="cursor-pointer p-1 text-mute hover:text-f900"
+                      >
+                        <X size={20} />
+                      </button>
+                    </div>
 
-                <div className="mt-3 space-y-1 text-sm">
-                  <div className="flex justify-between text-mute"><span>Subtotal</span><span>{rs(doc.subtotal)}</span></div>
-                  {doc.disc > 0 && <div className="flex justify-between text-mute"><span>Discount</span><span>− {rs(doc.disc)}</span></div>}
-                  {doc.taxAmt > 0 && <div className="flex justify-between text-mute"><span>Tax</span><span>{rs(doc.taxAmt)}</span></div>}
-                  <div className="flex justify-between pt-1 text-base font-bold"><span>Total</span><span>{rs(doc.total)}</span></div>
-                  {doc.mode === "sale" && <div className="flex justify-between text-xs text-mute"><span>Paid by</span><span>{doc.pay}</span></div>}
-                </div>
+                    <div className="flex flex-wrap items-start justify-center gap-8 py-6">
+                      {[
+                        {
+                          label: "Front",
+                          rot: -1.5,
+                          node: <BillFront doc={doc} torn />,
+                        },
+                        {
+                          label: "Back",
+                          rot: 1.5,
+                          node: <BillBack doc={doc} torn />,
+                        },
+                      ].map((r, i) => (
+                        <motion.div
+                          key={r.label}
+                          initial={{ y: 50, opacity: 0, rotate: r.rot * 3 }}
+                          animate={{ y: 0, opacity: 1, rotate: 0 }}
+                          transition={{ ...spring, delay: 0.1 + i * 0.12 }}
+                          className="flex flex-col items-center gap-2"
+                        >
+                          <div
+                            style={{
+                              filter:
+                                "drop-shadow(0 10px 18px rgba(0,0,0,.28))",
+                            }}
+                          >
+                            {r.node}
+                          </div>
+                          <span className="text-xs text-mute">{r.label}</span>
+                        </motion.div>
+                      ))}
+                    </div>
 
-                <div className="no-print mt-6 grid grid-cols-2 gap-3">
-                  <button onClick={() => window.print()} className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-black/10 text-sm font-medium hover:bg-black/5">
-                    <Printer size={15} /> Print
-                  </button>
-                  <button onClick={reset} className="h-11 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 text-sm font-semibold text-white">
-                    New sale
-                  </button>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => window.print()}
+                        className={cx(
+                          "flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold text-f900",
+                          surface,
+                          raisedSm,
+                        )}
+                      >
+                        <Printer size={16} /> Print
+                      </motion.button>
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={download}
+                        disabled={downloading}
+                        className={cx(
+                          "flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold text-f900 disabled:cursor-wait disabled:opacity-70",
+                          surface,
+                          raisedSm,
+                        )}
+                      >
+                        {downloading ? (
+                          <RefreshCw size={16} className="animate-spin" />
+                        ) : (
+                          <Download size={16} />
+                        )}
+                        {downloading ? "Preparing PDF…" : "Download PDF"}
+                      </motion.button>
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={reset}
+                        className="h-12 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)]"
+                      >
+                        New sale
+                      </motion.button>
+                    </div>
+
+                    {doc.id && (
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4">
+                        {doc.mode === "quotation" ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-mute">
+                              Convert to bill, paid by
+                            </span>
+                            {(["Cash", "Card", "Online"] as Pay[]).map((m) => (
+                              <button
+                                key={m}
+                                onClick={() => setPay(m)}
+                                className={cx(
+                                  "h-8 cursor-pointer rounded-full px-3 text-xs font-medium",
+                                  surface,
+                                  pay === m
+                                    ? cx(inset, "text-f600")
+                                    : cx(raisedSm, "text-f900"),
+                                )}
+                              >
+                                {m}
+                              </button>
+                            ))}
+                            <motion.button
+                              whileTap={{ scale: 0.95 }}
+                              disabled={convert.isPending}
+                              onClick={() => convert.mutate()}
+                              className="h-8 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-4 text-xs font-semibold text-white disabled:cursor-wait disabled:opacity-70"
+                            >
+                              {convert.isPending
+                                ? "Converting…"
+                                : "Convert to bill"}
+                            </motion.button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-mute">
+                            Saved and paid by {doc.pay}
+                          </span>
+                        )}
+
+                        {confirmVoid ? (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-mute">
+                              {doc.mode === "sale"
+                                ? "Void this bill? Stock goes back."
+                                : "Void this quotation?"}
+                            </span>
+                            <button
+                              disabled={voidBill.isPending}
+                              onClick={() => voidBill.mutate()}
+                              className="h-8 cursor-pointer rounded-full bg-red-600 px-3 font-medium text-white disabled:opacity-70"
+                            >
+                              {voidBill.isPending ? "Voiding…" : "Yes, void"}
+                            </button>
+                            <button
+                              onClick={() => setConfirmVoid(false)}
+                              className="cursor-pointer text-mute hover:text-f900"
+                            >
+                              Keep
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmVoid(true)}
+                            className="cursor-pointer text-xs text-red-600 hover:underline"
+                          >
+                            Void {doc.mode === "sale" ? "bill" : "quotation"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {actionError && (
+                      <p role="alert" className="mt-2 text-xs text-red-600">
+                        {actionError}
+                      </p>
+                    )}
+                  </motion.div>
                 </div>
               </motion.div>
-            </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Off-screen copy used for printing and for the PDF (no torn edges, exact receipt width) */}
+          {doc && (
+            <>
+              <style>{BILL_PRINT_CSS}</style>
+              <div className="pos-sheet" aria-hidden>
+                <BillFront ref={frontRef} doc={doc} />
+                <BillBack ref={backRef} doc={doc} />
+              </div>
+            </>
           )}
-        </AnimatePresence>,
+        </>,
         document.body,
       )}
     </MotionConfig>

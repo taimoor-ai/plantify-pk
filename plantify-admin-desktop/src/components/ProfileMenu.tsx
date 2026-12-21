@@ -67,7 +67,7 @@ export default function ProfileMenu({
   const { data: me, isPending, isError } = useMe();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-
+  
   // Close on outside click or Escape
   useEffect(() => {
     if (!open) return;
