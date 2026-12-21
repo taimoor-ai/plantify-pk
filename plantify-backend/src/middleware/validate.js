@@ -1,13 +1,21 @@
-// Usage: validate({ body: zodSchema, query: zodSchema, params: zodSchema })
-export default (schemas) => (req, _res, next) => {
+export default (schemas) => (req, res, next) => {
   try {
-    for (const key of ['params', 'query', 'body']) {
+    console.log("========== INCOMING REQUEST ==========");
+    console.log("Method:", req.method);
+    console.log("URL:", req.originalUrl);
+    console.log("Content-Type:", req.headers["content-type"]);
+    console.log("Complete body:", JSON.stringify(req.body, null, 2));
+    console.log("======================================");
+
+    for (const key of ["params", "query", "body"]) {
       if (schemas[key]) {
         req[key] = schemas[key].parse(req[key]);
       }
     }
+
     next();
   } catch (err) {
-    next(err); // ZodError ko error handler format karega
+    console.error("Validation error:", err);
+    next(err);
   }
 };

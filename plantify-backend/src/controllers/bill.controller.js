@@ -16,6 +16,7 @@ const customerFields = 'name phone city companyName';
 const draftWarnings = async (bill) => (bill.status === 'draft' ? stockWarnings(bill.items) : []);
 
 export const createBill = asyncHandler(async (req, res) => {
+  console.log('createBill', req.body);
   const { type = 'bill', customer, items, discount, deliveryCharge = 0, notes, validUntil } = req.body;
 
   if (customer) await assertCustomerUsable(customer);
