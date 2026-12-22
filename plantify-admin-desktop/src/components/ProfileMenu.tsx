@@ -59,9 +59,11 @@ function Item({
 
 export default function ProfileMenu({
   onOpenSettings,
+  onChangePassword,
   onLogout,
 }: {
   onOpenSettings: () => void;
+  onChangePassword: () => void;
   onLogout: () => void;
 }) {
   const { data: me, isPending, isError } = useMe();
@@ -181,7 +183,7 @@ export default function ProfileMenu({
             </div>
 
             <Item icon={UserRound} label="My Profile" onClick={run(onOpenSettings)} />
-            <Item icon={KeyRound} label="Change Password" onClick={run(onOpenSettings)} />
+           <Item icon={KeyRound} label="Change Password" onClick={run(onChangePassword)} />
             <Item icon={Cog} label="Settings" onClick={run(onOpenSettings)} />
             <div className="my-2 h-px bg-f900/10" />
             <Item icon={LogOut} label="Log out" danger onClick={run(onLogout)} />

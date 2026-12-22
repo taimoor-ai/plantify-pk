@@ -30,15 +30,19 @@ import Orders from "./pages/Orders";
 import Irrigation from "./pages/Irrigation";
 import Detection from "./pages/Detection";
 import Settings from "./pages/Settings";
-import { Customers, Soon } from "./pages/Misc";
+import { Customers} from "./pages/Misc";
 import NotificationBell from "./components/NotificationBell";
+import ChangePasswordModal from "./components/changePasswordModel";
+// imports
+import Employees from "./pages/Employees";
+import { Soon } from "./pages/Misc"; // replaces { Customers, Soon }
 
 const nav = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "pos", label: "POS", icon: ReceiptText },
   { id: "plants", label: "Plants & Inventory", icon: Sprout },
   { id: "orders", label: "Orders & Sales", icon: ShoppingCart },
-  { id: "customers", label: "Customers", icon: Users },
+  { id: "employees", label: "Employee Management", icon: Users },
   { id: "irrigation", label: "Smart Irrigation", icon: Droplets },
   { id: "ai", label: "AI Features", icon: Sparkles },
   { id: "rentals", label: "Rentals", icon: CalendarClock },
@@ -164,6 +168,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
   const [page, setPage] = useState<Id>("dashboard");
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
+  const [changingPassword, setChangingPassword] = useState(false);
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState(() => {
     try {
@@ -210,11 +215,11 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
   const view = {
     dashboard: <Dashboard go={(p) => setPage(p as Id)} />,
-    pos: <POS />,
-    plants: <Plants />,
-    orders: <Orders />,
-    customers: <Customers />,
-    irrigation: <Irrigation />,
+    pos: <POS/>,
+    plants: <Plants/>,
+    orders: <Orders/>,
+    employees: <Employees/>,
+    irrigation: <Irrigation/>,
     ai: <Detection />,
     rentals: <Soon title="Rentals" />,
     reports: <Soon title="Reports & Analytics" />,
@@ -316,6 +321,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                 </button>
                 <ProfileMenu
                   onOpenSettings={() => setPage("settings")}
+                  onChangePassword={() => setChangingPassword(true)}
                   onLogout={() => setConfirming(true)}
                 />
               </div>
@@ -347,6 +353,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
           onLogout();
         }}
       />
+      {changingPassword && (
+        <ChangePasswordModal onClose={() => setChangingPassword(false)} />
+      )}
     </>
   );
 }

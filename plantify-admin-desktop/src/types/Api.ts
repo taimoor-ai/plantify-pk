@@ -146,3 +146,17 @@ export async function getInventory(): Promise<any[]> {
     throw new Error(message(err, "Could not load inventory."));
   }
 }
+
+export async function changePassword(body: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  try {
+    const { data } = await api.post("/auth/change-password", body);
+    // purana token ab invalid hai, is liye naya save karna zaroori hai
+    const token = data.token ?? data.accessToken ?? data.data?.token;
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+  } catch (err) {
+    throw new Error(message(err, "Could not change password."));
+  }
+}
