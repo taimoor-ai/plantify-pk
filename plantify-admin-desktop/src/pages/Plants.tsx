@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, cx } from "../ui";
+import { useCan } from "../hooks/useCan";
 import { stockOf } from "../data/data";
 import { Plant } from "../types/plants";
 import { createPlant, deletePlant, getPlants } from "../types/Api";
@@ -118,6 +119,8 @@ function NeuButton({
 
 export default function Plants() {
   const qc = useQueryClient();
+  const { can, isAdmin } = useCan();
+  const canEdit = can("products.manage");
   // First visit fetches; later visits show the cached list instantly and refresh in the background.
   const {
     data: list = [],
@@ -224,10 +227,12 @@ export default function Plants() {
         title="Plants & Inventory"
         sub="Manage your plant catalog and stock"
         action={
-          <NeuButton onClick={() => setAdding(true)}>
-            <Plus size={16} className="text-f600" />
-            Add Plant
-          </NeuButton>
+          canEdit ? (
+            <NeuButton onClick={() => setAdding(true)}>
+              <Plus size={16} className="text-f600" />
+              Add Plant
+            </NeuButton>
+          ) : undefined
         }
       />
 
@@ -345,8 +350,8 @@ export default function Plants() {
                     plant={p}
                     index={i}
                     onView={viewPlant}
-                    onEdit={edit}
-                    onDelete={remove}
+                    onEdit={canEdit ? edit : undefined}
+                    onDelete={isAdmin ? remove : undefined}
                   />
                 ))}
               </AnimatePresence>
@@ -355,8 +360,8 @@ export default function Plants() {
             <PlantTable
               plants={shown}
               onView={viewPlant}
-              onEdit={edit}
-              onDelete={remove}
+              onEdit={canEdit ? edit : undefined}
+              onDelete={isAdmin ? remove : undefined}
             />
           )}
         </div>
@@ -460,6 +465,7 @@ export default function Plants() {
 
           <Panel className="space-y-4">
             <h2 className="text-base font-bold text-f900">Quick Actions</h2>
+            {canEdit && (
             <NeuButton
               className="w-full justify-start"
               onClick={() => setImporting(true)}
@@ -467,6 +473,7 @@ export default function Plants() {
               <Upload size={16} className="text-f600" />
               Import CSV
             </NeuButton>
+            )}
             <NeuButton
               className="w-full justify-start"
               onClick={() => void exportData()}

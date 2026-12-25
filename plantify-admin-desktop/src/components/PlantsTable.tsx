@@ -173,9 +173,12 @@ export default function PlantTable({
                           <RowBtn label="View details" onClick={() => onView?.(p)}>
                             <Eye size={16} />
                           </RowBtn>
+                          {onEdit && (
                           <RowBtn label="Edit plant" onClick={() => onEdit?.(p)}>
                             <Pencil size={16} />
                           </RowBtn>
+                          )}
+                          {onDelete && (
                           <RowBtn
                             label="Delete plant"
                             danger
@@ -183,6 +186,7 @@ export default function PlantTable({
                           >
                             <Trash2 size={16} />
                           </RowBtn>
+                          )}
                         </div>
                       </td>
                     </motion.tr>
@@ -370,12 +374,16 @@ function PlantCardRow({
         <ActionBtn label="View" onClick={() => onView?.(p)}>
           <Eye size={15} />
         </ActionBtn>
+        {onEdit && (
         <ActionBtn label="Edit" onClick={() => onEdit?.(p)}>
           <Pencil size={15} />
         </ActionBtn>
+        )}
+        {onDelete && (
         <ActionBtn label="Delete" danger onClick={() => onDelete?.(p)}>
           <Trash2 size={15} />
         </ActionBtn>
+        )}
       </div>
     </motion.li>
   );

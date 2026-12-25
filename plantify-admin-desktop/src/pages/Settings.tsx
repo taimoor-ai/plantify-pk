@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Check, ChevronDown, Copy, Eye, EyeOff, KeyRound, RefreshCw, Search, Sprout, Trash2, UserPlus } from "lucide-react";
 import { PageHeader, cx } from "../ui";
+import { useCan } from "../hooks/useCan";
 import { createStaff, listStaff, readSettings, updatePermissions, writeSettings } from "../types/settingsApi";
 
 const tabs = ["General", "Website", "Mobile App", "Irrigation", "AI & ML", "Notifications", "Users & Roles"];
@@ -446,6 +447,7 @@ function UsersTab() {
 
 /* ---------- Page ---------- */
 export default function Settings() {
+  const { isAdmin } = useCan(); // user management is admin-only
   const [tab, setTab] = useState("General");
   const [config, setConfig] = useState<Config>(loadConfig);
   const [savedConfig, setSavedConfig] = useState<Config>(config);
@@ -493,7 +495,7 @@ export default function Settings() {
 
       <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav role="tablist" aria-orientation="vertical" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col">
-          {tabs.map((t) => (
+          {tabs.filter((t) => isAdmin || t !== "Users & Roles").map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
               className={cx("relative shrink-0 cursor-pointer rounded-lg px-4 py-2.5 text-left text-sm font-semibold whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
                 tab === t ? "text-white" : "text-slate-600 hover:bg-slate-100 hover:text-f900")}>
@@ -544,7 +546,7 @@ export default function Settings() {
 
           {/* Stays mounted so added users survive tab switches */}
           <div hidden={tab !== "Users & Roles"}>
-            <UsersTab />
+            {isAdmin && <UsersTab />}
           </div>
         </div>
       </div>

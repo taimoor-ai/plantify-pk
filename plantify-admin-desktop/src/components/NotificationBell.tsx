@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Banknote, Bell, CheckCircle2, MessageSquare, ShoppingCart, Sprout, type LucideIcon } from "lucide-react";
 import { cx } from "../ui";
-import { useMe } from "../hooks/useMe";
+import { useCan } from "../hooks/useCan";
 import { useNotifications, type Notice } from "../hooks/useNotifications";
 
 const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
@@ -40,9 +40,13 @@ const saveSeen = (k: string, v: Record<string, number>) => {
 };
 
 export default function NotificationBell({ onNavigate }: { onNavigate: (page: string) => void }) {
-  const { data: me } = useMe();
+  const { me, can, canOpen } = useCan();
   const { data } = useNotifications();
-  const items = useMemo(() => data?.items ?? [], [data]);
+  // Only notices about things this user is allowed to open
+  const items = useMemo(
+    () => (data?.items ?? []).filter((i) => (i.type === "review" ? can("content.manage") : i.page ? canOpen(i.page) : true)),
+    [data, me], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const storeKey = `notif-seen:${me?._id ?? ""}`;
 
   const [open, setOpen] = useState(false);

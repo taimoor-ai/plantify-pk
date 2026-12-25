@@ -1,3 +1,4 @@
+import { useCan } from "../hooks/useCan";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
@@ -166,6 +167,7 @@ function Chart() {
 }
 
 export default function Dashboard({ go }: { go: (p: string) => void }) {
+  const { canOpen } = useCan();
   return (
     <div className="rounded-[36px] bg-[#e4ebe6] p-7">
       <motion.div variants={containerVariants} initial="hidden" animate="visible">
@@ -212,9 +214,11 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
           <Panel>
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-base font-bold text-f900">Irrigation Zones</h2>
+              {canOpen("irrigation") && (
               <LinkButton onClick={() => go("irrigation")}>
                 Details <ArrowRight size={13} />
               </LinkButton>
+              )}
             </div>
 
             <div className="flex items-center gap-5">
@@ -255,9 +259,11 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
           <Panel>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-f900">Recent Orders</h2>
+              {canOpen("orders") && (
               <LinkButton onClick={() => go("orders")}>
                 View all <ArrowRight size={13} />
               </LinkButton>
+              )}
             </div>
 
             <ul className="space-y-3">

@@ -62,7 +62,7 @@ export default function ProfileMenu({
   onChangePassword,
   onLogout,
 }: {
-  onOpenSettings: () => void;
+  onOpenSettings?: () => void;
   onChangePassword: () => void;
   onLogout: () => void;
 }) {
@@ -182,9 +182,9 @@ export default function ProfileMenu({
               </dl>
             </div>
 
-            <Item icon={UserRound} label="My Profile" onClick={run(onOpenSettings)} />
+            {onOpenSettings && <Item icon={UserRound} label="My Profile" onClick={run(onOpenSettings!)} />}
            <Item icon={KeyRound} label="Change Password" onClick={run(onChangePassword)} />
-            <Item icon={Cog} label="Settings" onClick={run(onOpenSettings)} />
+            {onOpenSettings && <Item icon={Cog} label="Settings" onClick={run(onOpenSettings!)} />}
             <div className="my-2 h-px bg-f900/10" />
             <Item icon={LogOut} label="Log out" danger onClick={run(onLogout)} />
           </motion.div>

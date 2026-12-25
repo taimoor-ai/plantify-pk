@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useMe } from "./hooks/useMe";
+import { useCan } from "./hooks/useCan";
 import plantifyLogo from "./assets/fonts/icons/logo2.png";
 import LogoutSnap from "./components/LogoutSnap";
 import { useQueryClient } from "@tanstack/react-query";
@@ -177,7 +177,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
       return false;
     }
   });
-  const { data: me } = useMe();
+  const { me, canOpen } = useCan();
+  // If the chosen page is not allowed, show the first page that is
+  const current: Id | undefined = canOpen(page) ? page : nav.find((n) => canOpen(n.id))?.id;
 
   useEffect(() => {
     if (me && !["admin", "staff"].includes(me.role)) {
@@ -211,9 +213,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     main.current?.scrollTo(0, 0);
-  }, [page]);
+  }, [current]);
 
-  const view = {
+  const views = {
     dashboard: <Dashboard go={(p) => setPage(p as Id)} />,
     pos: <POS/>,
     plants: <Plants/>,
@@ -224,7 +226,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
     rentals: <Soon title="Rentals" />,
     reports: <Soon title="Reports & Analytics" />,
     settings: <Settings />,
-  }[page];
+  };
 
   return (
     <>
@@ -264,13 +266,13 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                 className="mt-3 flex shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-1.5"
                 aria-label="Main"
               >
-                {nav.map(({ id, label, icon }) => (
+                {nav.filter((n) => canOpen(n.id)).map(({ id, label, icon }) => (
                   <RailButton
                     key={id}
                     icon={icon}
                     label={label}
                     expanded={expanded}
-                    active={page === id}
+                    active={current === id}
                     onClick={() => setPage(id)}
                   />
                 ))}
@@ -320,7 +322,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                   <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#e4ebe6]" />
                 </button>
                 <ProfileMenu
-                  onOpenSettings={() => setPage("settings")}
+                  onOpenSettings={canOpen("settings") ? () => setPage("settings") : undefined}
                   onChangePassword={() => setChangingPassword(true)}
                   onLogout={() => setConfirming(true)}
                 />
@@ -334,10 +336,10 @@ export default function App({ onLogout }: { onLogout: () => void }) {
             >
               {/* every page root has its own solid card background: clear it so the gradient shows through */}
               <div
-                key={page}
+                key={current}
                 className="page mx-auto max-w-[1280px] [&>*]:!bg-transparent"
               >
-                {view}
+                {current && views[current]}
               </div>
             </main>
           </div>

@@ -1,3 +1,4 @@
+import { useCan } from "../hooks/useCan";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -56,6 +57,7 @@ export const total = (o: any): number => o.total ?? 0;
 export const day = (d?: string) => (d ? new Date(d).toLocaleDateString("en-GB") : "-");
 
 export default function OrderModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const { can } = useCan();
   const qc = useQueryClient();
   const [action, setAction] = useState<OrderAction | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -99,7 +101,7 @@ export default function OrderModal({ id, onClose }: { id: string; onClose: () =>
               {o.history?.map((h: any, n: number) => <p key={n} className="text-xs text-mute capitalize">{h.status}, {day(h.at)}</p>)}
             </div>
             <div className="flex flex-wrap gap-3">
-              {actionsFor(o).map((a) => (
+              {(can("orders.update") ? actionsFor(o) : []).map((a) => (
                 <button key={a} className={cx(button, action === a && inset)} onClick={() => { setAction(a); setForm({}); act.reset(); }}>
                   {a === "payments" ? "Add payment" : a}
                 </button>

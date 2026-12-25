@@ -208,9 +208,12 @@ export default function PlantCard({
           <IconBtn label="View details" onClick={() => onView?.(plant)}>
             <Eye size={17} />
           </IconBtn>
+          {onEdit && (
           <IconBtn label="Edit plant" onClick={() => onEdit?.(plant)}>
             <Pencil size={17} />
           </IconBtn>
+          )}
+          {onDelete && (
           <IconBtn
             label="Delete plant"
             danger
@@ -218,7 +221,9 @@ export default function PlantCard({
           >
             <Trash2 size={17} />
           </IconBtn>
+          )}
 
+          {onEdit && (
           <motion.button
             type="button"
             onClick={() => onEdit?.(plant)}
@@ -232,6 +237,7 @@ export default function PlantCard({
           >
             Edit
           </motion.button>
+          )}
         </div>
       </div>
     </motion.article>

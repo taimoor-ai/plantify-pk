@@ -7,6 +7,7 @@ export type Me = {
   email: string;
   phone?: string;
   role: string; // "admin" | "staff"
+  permissions?: string[];
 };
 
 // GET /auth/me (protected). Handles { data: user }, { data: { user } } or a bare user.
@@ -17,4 +18,4 @@ export const getMe = async (): Promise<Me> => {
 };
 
 export const useMe = () =>
-  useQuery({ queryKey: ["me"], queryFn: getMe, staleTime: 5 * 60_000 });
+  useQuery({ queryKey: ["me"], queryFn: getMe, staleTime: 30_000, refetchInterval: 60_000 }); // permission changes show up within a minute
