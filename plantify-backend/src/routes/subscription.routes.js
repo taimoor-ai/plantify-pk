@@ -3,6 +3,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import * as c from '../controllers/subscription.controller.js';
 
 const router = Router();
@@ -14,6 +15,6 @@ const link = z.object({ email, token: z.string().regex(/^[a-f0-9]{64}$/, 'Invali
 router.post('/', limiter, validate({ body: z.object({ email, name: z.string().trim().max(100).optional() }) }), c.subscribe);
 router.post('/confirm', limiter, validate({ body: link }), c.confirm);
 router.post('/unsubscribe', limiter, validate({ body: link }), c.unsubscribe);
-router.get('/', protect, authorize('admin', 'staff'), c.listSubscribers);
+router.get('/', protect, authorize('admin', 'staff'), can('content.manage'), c.listSubscribers);
 
 export default router;

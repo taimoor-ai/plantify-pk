@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import { listPublicReviews, listAllReviews, moderateReview } from '../controllers/review.controller.js';
 import { REVIEW_STATUSES } from '../models/Review.js';
 
@@ -27,11 +28,12 @@ const moderateBody = z
 router.get('/', validate({ query: publicQuery }), listPublicReviews);
 
 // Staff: moderation
-router.get('/manage', protect, authorize('admin', 'staff'), validate({ query: manageQuery }), listAllReviews);
+router.get('/manage', protect, authorize('admin', 'staff'), can('content.manage'), validate({ query: manageQuery }), listAllReviews);
 router.patch(
   '/:id',
   protect,
   authorize('admin', 'staff'),
+  can('content.manage'),
   validate({ params: z.object({ id: objectId }), body: moderateBody }),
   moderateReview
 );

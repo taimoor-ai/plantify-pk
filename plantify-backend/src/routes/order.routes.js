@@ -3,6 +3,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import { ORDER_STATUSES, FULFILMENT, ORDER_PAYMENT_METHODS } from '../models/Order.js';
 import { PAYMENT_METHODS } from '../models/Bill.js';
 import * as c from '../controllers/order.controller.js';
@@ -54,14 +55,14 @@ router.get('/mine/:id', validate({ params: idParam }), c.myOrder);
 router.post('/mine/:id/cancel', validate({ params: idParam, body: reasonBody }), c.cancelMine);
 
 // Staff
-router.get('/', staff, validate({ query: listQuery }), c.listOrders);
-router.get('/:id', staff, validate({ params: idParam }), c.getOrder);
-router.post('/:id/confirm', staff, validate({ params: idParam, body: confirmBody }), c.confirm);
-router.post('/:id/pack', staff, validate({ params: idParam }), c.pack);
-router.post('/:id/dispatch', staff, validate({ params: idParam, body: dispatchBody }), c.dispatch);
-router.post('/:id/deliver', staff, validate({ params: idParam, body: deliverBody }), c.deliver);
-router.post('/:id/cancel', staff, validate({ params: idParam, body: reasonBody }), c.cancel);
-router.post('/:id/return', staff, validate({ params: idParam, body: reasonBody }), c.returned);
-router.post('/:id/payments', staff, validate({ params: idParam, body: payBody }), c.pay);
+router.get('/', staff, can('orders.view', 'orders.update'), validate({ query: listQuery }), c.listOrders);
+router.get('/:id', staff, can('orders.view', 'orders.update'), validate({ params: idParam }), c.getOrder);
+router.post('/:id/confirm', staff, can('orders.update'), validate({ params: idParam, body: confirmBody }), c.confirm);
+router.post('/:id/pack', staff, can('orders.update'), validate({ params: idParam }), c.pack);
+router.post('/:id/dispatch', staff, can('orders.update'), validate({ params: idParam, body: dispatchBody }), c.dispatch);
+router.post('/:id/deliver', staff, can('orders.update'), validate({ params: idParam, body: deliverBody }), c.deliver);
+router.post('/:id/cancel', staff, can('orders.update'), validate({ params: idParam, body: reasonBody }), c.cancel);
+router.post('/:id/return', staff, can('orders.update'), validate({ params: idParam, body: reasonBody }), c.returned);
+router.post('/:id/payments', staff, can('orders.update'), validate({ params: idParam, body: payBody }), c.pay);
 
 export default router;

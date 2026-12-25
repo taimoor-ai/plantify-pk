@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import {
   createBill,
   listBills,
@@ -94,18 +95,18 @@ const qrQuery = z.object({
 
 router.use(protect, authorize('admin', 'staff')); // Bills poori tarah staff-only; kuch public nahi
 
-router.get('/', validate({ query: listQuery }), listBills);
-router.post('/', validate({ body: billBody }), createBill);
-router.get('/number/:number', validate({ params: numberParam }), getBillByNumber); // /:id se pehle
-router.get('/:id', validate({ params: idParam }), getBill);
-router.patch('/:id', validate({ params: idParam, body: updateBody }), updateBill);
-router.post('/:id/confirm', validate({ params: idParam, body: confirmBody }), confirm);
-router.post('/:id/payments', validate({ params: idParam, body: paymentBody }), addBillPayment);
-router.post('/:id/convert', validate({ params: idParam }), convert);
-router.get('/:id/passports', validate({ params: idParam, query: qrQuery }), listBillPassports);
-router.get('/:id/share', validate({ params: idParam }), getBillShare);
-router.get('/:id/qr', validate({ params: idParam }), getBillQrPng);
-router.post('/:id/passports', validate({ params: idParam, query: qrQuery }), issueBillPassports);
-router.post('/:id/cancel', validate({ params: idParam, body: cancelBody }), cancel);
+router.get('/', can('bills.manage'), validate({ query: listQuery }), listBills);
+router.post('/', can('bills.manage'), validate({ body: billBody }), createBill);
+router.get('/number/:number', can('bills.manage'), validate({ params: numberParam }), getBillByNumber); // /:id se pehle
+router.get('/:id', can('bills.manage'), validate({ params: idParam }), getBill);
+router.patch('/:id', can('bills.manage'), validate({ params: idParam, body: updateBody }), updateBill);
+router.post('/:id/confirm', can('bills.manage'), validate({ params: idParam, body: confirmBody }), confirm);
+router.post('/:id/payments', can('bills.manage'), validate({ params: idParam, body: paymentBody }), addBillPayment);
+router.post('/:id/convert', can('bills.manage'), validate({ params: idParam }), convert);
+router.get('/:id/passports', can('bills.manage'), validate({ params: idParam, query: qrQuery }), listBillPassports);
+router.get('/:id/share', can('bills.manage'), validate({ params: idParam }), getBillShare);
+router.get('/:id/qr', can('bills.manage'), validate({ params: idParam }), getBillQrPng);
+router.post('/:id/passports', can('bills.manage'), validate({ params: idParam, query: qrQuery }), issueBillPassports);
+router.post('/:id/cancel', can('bills.manage'), validate({ params: idParam, body: cancelBody }), cancel);
 
 export default router;

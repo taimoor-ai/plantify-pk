@@ -3,6 +3,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import {
   getPublicPassport,
   lookupByBill,
@@ -72,7 +73,7 @@ router.post('/share/:shareCode/reviews', limiter(10), validate({ params: sharePa
 router.get('/:code', limiter(120), validate({ params: codeParam }), getPublicPassport);
 
 // ---------------- STAFF ----------------
-router.use(protect, authorize('admin', 'staff'));
+router.use(protect, authorize('admin', 'staff'), can('passports.manage'));
 
 const listQuery = z.object({
   q: z.string().trim().max(60).optional(),

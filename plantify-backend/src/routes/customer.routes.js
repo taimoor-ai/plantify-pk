@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import {
   listCustomers,
   getCustomer,
@@ -48,10 +49,10 @@ const listQuery = z.object({
 
 router.use(protect, authorize('admin', 'staff'));
 
-router.get('/', validate({ query: listQuery }), listCustomers);
-router.get('/:id', validate({ params: idParam }), getCustomer);
-router.post('/', validate({ body: customerBody }), createCustomer);
-router.patch('/:id', validate({ params: idParam, body: customerBody.partial() }), updateCustomer);
-router.delete('/:id', authorize('admin'), validate({ params: idParam }), deactivateCustomer);
+router.get('/', can('customers.manage', 'bills.manage'), validate({ query: listQuery }), listCustomers);
+router.get('/:id', can('customers.manage', 'bills.manage'), validate({ params: idParam }), getCustomer);
+router.post('/', can('customers.manage', 'bills.manage'), validate({ body: customerBody }), createCustomer);
+router.patch('/:id', can('customers.manage'), validate({ params: idParam, body: customerBody.partial() }), updateCustomer);
+router.delete('/:id', can('customers.manage'), authorize('admin'), validate({ params: idParam }), deactivateCustomer);
 
 export default router;

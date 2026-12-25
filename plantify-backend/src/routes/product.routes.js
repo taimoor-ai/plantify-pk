@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, authorize, optionalAuth } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import { PRODUCT_TYPES } from '../models/Product.js';
 import * as c from '../controllers/product.controller.js';
 
 const router = Router();
 const idParam = z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id') });
-const staff = [protect, authorize('admin', 'staff')];
+const staff = [protect, authorize('admin', 'staff'), can('products.manage')];
 
 const body = z.object({
   name: z.string().trim().min(2).max(150),

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-
+import { PERMISSIONS } from '../utils/permissions.js'
 export const ROLES = Object.freeze({
   ADMIN: 'admin',
   STAFF: 'staff',
@@ -26,7 +26,7 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
     isActive: { type: Boolean, default: true },
-
+    permissions: { type: [{ type: String, enum: PERMISSIONS }], default: [] },
     // E-mail verification
     emailVerified: { type: Boolean, default: false },
     emailVerifyTokenHash: { type: String, select: false },

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import { listFaqs, createFaq, updateFaq, deleteFaq } from '../controllers/faq.controller.js';
 import { FAQ_CATEGORIES } from '../models/Faq.js';
 
@@ -18,7 +19,7 @@ const body = z.object({
 });
 const update = body.partial().refine((o) => Object.keys(o).length > 0, { message: 'Send at least one field to update' });
 const query = z.object({ category: z.enum(FAQ_CATEGORIES).optional(), q: z.string().trim().max(60).optional() });
-const staff = [protect, authorize('admin', 'staff')];
+const staff = [protect, authorize('admin', 'staff'), can('content.manage')];
 
 router.get('/', validate({ query }), listFaqs); // public: published only
 router.get('/manage', ...staff, validate({ query }), listFaqs); // staff: includes unpublished

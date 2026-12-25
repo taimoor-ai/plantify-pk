@@ -104,16 +104,35 @@ export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, user: req.user });
 });
 
+
+export const updatePermissions = asyncHandler(async (req, res) => {
+  const user = await User.findOneAndUpdate(
+    { _id: req.params.id, role: ROLES.STAFF },
+    { $set: { permissions: req.body.permissions } },
+    { new: true, runValidators: true }
+  );
+  if (!user) throw ApiError.badRequest('Staff user not found');
+  res.json({ success: true, user });
+});
 // Admin only: staff/admin accounts. These are trusted by the admin, so the e-mail counts as verified.
 export const createStaff = asyncHandler(async (req, res) => {
-  const { name, email, password, phone, role } = req.body;
-  const exists = await User.findOne({ email });
-  if (exists) throw ApiError.conflict('Email already registered');
+  const { name, email, password, phone, role, permissions = [] } = req.body;
+  if (await User.findOne({ email })) throw ApiError.conflict('Email already registered');
 
-  const user = await User.create({ name, email, password, phone, role, emailVerified: true });
+  const user = await User.create({
+    name, email, password, phone, role, emailVerified: true,
+    permissions: role === ROLES.STAFF ? permissions : [],
+  });
   res.status(201).json({ success: true, user });
 });
 
+
+export const listStaff = asyncHandler(async (req, res) => {
+  const users = await User.find({ role: { $in: [ROLES.ADMIN, ROLES.STAFF] } })
+    .select('name email role isActive permissions ')
+    .sort({ createdAt: -1 });
+  res.json({ success: true, users });
+});
 // ------------------------------------------------------------------ e-mail verification
 
 export const verifyEmail = asyncHandler(async (req, res) => {

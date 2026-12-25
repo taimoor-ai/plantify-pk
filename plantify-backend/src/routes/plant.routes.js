@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, optionalAuth, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import { listPlants, getPlant, createPlant, updatePlant, deletePlant } from '../controllers/plant.controller.js';
 import {
   PLANT_CATEGORIES,
@@ -13,6 +14,7 @@ import {
 } from '../models/Plant.js';
 import { normalizeLabel } from '../utils/labels.js';
 import multer from 'multer';
+import ApiError from '../utils/ApiError.js';
 import { uploadPlantImage } from '../controllers/plant.controller.js';
 
 
@@ -107,7 +109,7 @@ const listQuery = z.object({
 router.get('/', optionalAuth, validate({ query: listQuery }), listPlants);
 router.get('/:id', optionalAuth, validate({ params: idParam }), getPlant);
 
-router.use(protect, authorize('admin', 'staff'));
+router.use(protect, authorize('admin', 'staff'), can('products.manage'));
 router.post('/images', upload.single('image'), uploadPlantImage);
 router.post('/', validate({ body: plantBody }), createPlant);
 router.patch('/:id', validate({ params: idParam, body: plantBody.partial() }), updatePlant);

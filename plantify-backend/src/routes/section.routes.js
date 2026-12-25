@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import {
   listSections,
   getSection,
@@ -30,13 +31,13 @@ const sectionBody = z.object({
 
 router.use(protect, authorize('admin', 'staff'));
 
-router.get('/', listSections);
-router.get('/:id', validate({ params: idParam }), getSection);
-router.post('/', validate({ body: sectionBody }), createSection);
+router.get('/', can('inventory.manage', 'irrigation.manage', 'bills.manage'), listSections);
+router.get('/:id', can('inventory.manage', 'irrigation.manage', 'bills.manage'), validate({ params: idParam }), getSection);
+router.post('/', can('inventory.manage', 'irrigation.manage'), validate({ body: sectionBody }), createSection);
 const nonEmpty = (o) => Object.keys(o).length > 0;
 const sectionUpdate = sectionBody.partial().refine(nonEmpty, { message: 'Send at least one field to update' });
-router.patch('/:id', validate({ params: idParam, body: sectionUpdate }), updateSection);
-router.put('/:id', validate({ params: idParam, body: sectionUpdate }), updateSection);
-router.delete('/:id', authorize('admin'), validate({ params: idParam }), deleteSection);
+router.patch('/:id', can('inventory.manage', 'irrigation.manage'), validate({ params: idParam, body: sectionUpdate }), updateSection);
+router.put('/:id', can('inventory.manage', 'irrigation.manage'), validate({ params: idParam, body: sectionUpdate }), updateSection);
+router.delete('/:id', can('inventory.manage', 'irrigation.manage'), authorize('admin'), validate({ params: idParam }), deleteSection);
 
 export default router;

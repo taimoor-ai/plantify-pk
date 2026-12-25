@@ -13,10 +13,12 @@ import {
   forgotPassword,
   resetPassword,
   changePassword,
-  adminLogin
- 
+  adminLogin,
+  listStaff,
+  updatePermissions,
 } from '../controllers/auth.controller.js';
 import { ROLES } from '../models/User.js';
+import { PERMISSIONS } from '../utils/permissions.js';
 
 const router = Router();
 
@@ -41,7 +43,10 @@ const registerBody = z.object({
 
 const loginBody = z.object({ email, password: z.string().min(1) });
 
+const permissions = z.array(z.enum(PERMISSIONS));
+
 const staffBody = registerBody.extend({
+  permissions: permissions.default([]),
   role: z.enum([ROLES.ADMIN, ROLES.STAFF]).default(ROLES.STAFF),
 });
 
@@ -69,5 +74,6 @@ router.post('/forgot-password', mailLimiter, validate({ body: emailBody }), forg
 router.post('/reset-password', authLimiter, validate({ body: resetBody }), resetPassword);
 router.post('/change-password', authLimiter, protect, validate({ body: changeBody }), changePassword);
 router.post('/staff', protect, authorize(ROLES.ADMIN), validate({ body: staffBody }), createStaff);
-
+router.get('/staff', protect, authorize(ROLES.ADMIN), listStaff);
+router.patch('/staff/:id/permissions', protect, authorize(ROLES.ADMIN), validate({ body: z.object({ permissions }), params: z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id') }) }), updatePermissions);
 export default router;

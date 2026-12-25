@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import validate from '../middleware/validate.js';
 import { protect, optionalAuth, authorize } from '../middleware/auth.js';
+import { requirePermission as can } from '../middleware/permission.js';
 import {
   listConditions,
   getCondition,
@@ -47,7 +48,7 @@ const listQuery = z.object({
 router.get('/', optionalAuth, validate({ query: listQuery }), listConditions);
 router.get('/:id', optionalAuth, validate({ params: idParam }), getCondition);
 
-router.use(protect, authorize('admin', 'staff'));
+router.use(protect, authorize('admin', 'staff'), can('products.manage'));
 router.post('/', validate({ body: conditionBody }), createCondition);
 const nonEmpty = (o) => Object.keys(o).length > 0;
 const conditionUpdate = conditionBody.partial().refine(nonEmpty, { message: 'Send at least one field to update' });
