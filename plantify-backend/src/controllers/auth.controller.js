@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import env from '../config/env.js';
@@ -8,10 +9,9 @@ import { createToken, hashToken } from '../utils/tokens.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/mailer.js';
 import { JWT_ALGORITHM, passwordVersion } from '../middleware/auth.js';
 
-
-
-
-const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_RESEND_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
 const RESET_TTL_MS = 30 * 60 * 1000;
 
 // Compared against when the e-mail is unknown, so response time does not reveal whether an account exists
@@ -28,14 +28,32 @@ function authResponse(res, status, user) {
   res.status(status).json({ success: true, token: signToken(user), user });
 }
 
-// Stores a fresh verification token and e-mails it (fire-and-forget)
+// Keyed hash: a plain hash of a 6-digit code is easy to reverse if the DB leaks
+const hashOtp = (otp) => crypto.createHmac('sha256', env.JWT_SECRET).update(String(otp)).digest('hex');
+
+// Stores a fresh OTP and e-mails it. Does nothing if one was sent in the last minute.
 async function issueVerification(user) {
-  const { token, hash } = createToken();
-  await User.updateOne(
-    { _id: user._id },
-    { $set: { emailVerifyTokenHash: hash, emailVerifyExpires: new Date(Date.now() + VERIFY_TTL_MS) } }
+  const otp = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+  const now = Date.now();
+
+  const result = await User.updateOne(
+    {
+      _id: user._id,
+      $or: [{ emailOtpSentAt: null }, { emailOtpSentAt: { $lte: new Date(now - OTP_RESEND_MS) } }],
+    },
+    {
+      $set: {
+        emailOtpHash: hashOtp(otp),
+        emailOtpExpires: new Date(now + OTP_TTL_MS),
+        emailOtpSentAt: new Date(now),
+        emailOtpAttempts: 0,
+      },
+    }
   );
-  sendVerificationEmail(user, token); // not awaited on purpose
+  if (!result.modifiedCount) return;
+
+  // not awaited on purpose
+  Promise.resolve(sendVerificationEmail(user, otp)).catch((err) => console.error('OTP e-mail failed:', err));
 }
 
 // Public signup: always creates a customer (the role is never taken from the body)
@@ -47,14 +65,12 @@ export const register = asyncHandler(async (req, res) => {
   const user = await User.create({ name, email, password, phone, role: ROLES.CUSTOMER, emailVerified: false });
   await issueVerification(user);
 
-  if (env.REQUIRE_EMAIL_VERIFICATION) {
-    return res.status(201).json({
-      success: true,
-      message: 'Account created. Please check your e-mail and verify your address before logging in.',
-      user,
-    });
-  }
-  authResponse(res, 201, user);
+  // No JWT here: the user must verify the OTP and then log in
+  res.status(201).json({
+    success: true,
+    message: 'Account created. We sent an OTP to your e-mail. Verify it before logging in.',
+    user,
+  });
 });
 
 const makeLogin = (allowedRoles) =>
@@ -87,7 +103,7 @@ const makeLogin = (allowedRoles) =>
     if (allowedRoles && !allowedRoles.includes(user.role)) throw generic();
 
     if (!user.isActive) throw ApiError.forbidden('Account is disabled');
-    if (env.REQUIRE_EMAIL_VERIFICATION && !user.emailVerified && user.role === ROLES.CUSTOMER) {
+    if (!user.emailVerified) {
       throw ApiError.forbidden('Please verify your e-mail address first');
     }
 
@@ -104,7 +120,6 @@ export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, user: req.user });
 });
 
-
 export const updatePermissions = asyncHandler(async (req, res) => {
   const user = await User.findOneAndUpdate(
     { _id: req.params.id, role: ROLES.STAFF },
@@ -114,18 +129,18 @@ export const updatePermissions = asyncHandler(async (req, res) => {
   if (!user) throw ApiError.badRequest('Staff user not found');
   res.json({ success: true, user });
 });
-// Admin only: staff/admin accounts. These are trusted by the admin, so the e-mail counts as verified.
+
+// Admin only: staff/admin accounts. They must confirm their e-mail by OTP before the first login.
 export const createStaff = asyncHandler(async (req, res) => {
   const { name, email, password, phone, role, permissions = [] } = req.body;
   if (await User.findOne({ email })) throw ApiError.conflict('Email already registered');
 
   const user = await User.create({
-    name, email, password, phone, role, emailVerified: true,
+    name, email, password, phone, role, emailVerified: false,
     permissions: role === ROLES.STAFF ? permissions : [],
   });
   res.status(201).json({ success: true, user });
 });
-
 
 export const listStaff = asyncHandler(async (req, res) => {
   const users = await User.find({ role: { $in: [ROLES.ADMIN, ROLES.STAFF] } })
@@ -133,23 +148,42 @@ export const listStaff = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 });
   res.json({ success: true, users });
 });
+
 // ------------------------------------------------------------------ e-mail verification
 
 export const verifyEmail = asyncHandler(async (req, res) => {
+  const { email, otp } = req.body;
+  const invalid = () => ApiError.badRequest('Invalid or expired OTP. Please request a new one.');
+
+  // Count the attempt first (atomic), so parallel requests cannot get extra guesses
   const user = await User.findOneAndUpdate(
-    { emailVerifyTokenHash: hashToken(req.body.token), emailVerifyExpires: { $gt: new Date() } },
-    { $set: { emailVerified: true }, $unset: { emailVerifyTokenHash: 1, emailVerifyExpires: 1 } },
+    {
+      email,
+      emailVerified: false,
+      emailOtpExpires: { $gt: new Date() },
+      emailOtpAttempts: { $lt: OTP_MAX_ATTEMPTS },
+    },
+    { $inc: { emailOtpAttempts: 1 } },
     { new: true }
+  ).select('+emailOtpHash');
+
+  if (!user || user.emailOtpHash !== hashOtp(otp)) throw invalid();
+
+  await User.updateOne(
+    { _id: user._id },
+    {
+      $set: { emailVerified: true },
+      $unset: { emailOtpHash: 1, emailOtpExpires: 1, emailOtpSentAt: 1, emailOtpAttempts: 1 },
+    }
   );
-  if (!user) throw ApiError.badRequest('This verification link is invalid or has expired');
-  res.json({ success: true, message: 'E-mail verified', user });
+  res.json({ success: true, message: 'E-mail verified. You can now log in.' });
 });
 
-// Always answers the same way, whether or not the account exists or is already verified
+// Send / resend OTP. Always answers the same way, whether or not the account exists
 export const resendVerification = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: req.body.email });
   if (user && user.isActive && !user.emailVerified) await issueVerification(user);
-  res.json({ success: true, message: 'If that account exists and is not yet verified, a new link has been sent.' });
+  res.json({ success: true, message: 'If that account exists and is not yet verified, an OTP has been sent.' });
 });
 
 // ------------------------------------------------------------------ password reset
@@ -199,6 +233,3 @@ export const changePassword = asyncHandler(async (req, res) => {
   const fresh = await User.findById(user._id);
   authResponse(res, 200, fresh);
 });
-
-
-

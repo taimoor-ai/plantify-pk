@@ -37,13 +37,13 @@ export async function sendMail({ to, subject, text }) {
 
 const link = (path, token) => `${env.CLIENT_URL.replace(/\/$/, '')}${path}?token=${token}`;
 
-export const sendVerificationEmail = (user, token) =>
+export const sendVerificationEmail = (user, otp) =>
   sendMail({
     to: user.email,
-    subject: 'Verify your Plantify.pk e-mail',
+    subject: 'Your Plantify.pk verification code',
     text:
-      `Hello ${user.name},\n\nPlease verify your e-mail address:\n${link('/verify-email', token)}\n\n` +
-      `This link expires in 24 hours. If you did not create an account, ignore this message.`,
+      `Hello ${user.name},\n\nYour e-mail verification code is: ${otp}\n\n` +
+      `It expires in 10 minutes. If you did not create an account, ignore this message.`,
   });
 
 export const sendPasswordResetEmail = (user, token) =>

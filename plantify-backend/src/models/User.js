@@ -1,10 +1,10 @@
-import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
-import { PERMISSIONS } from '../utils/permissions.js'
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
+import { PERMISSIONS } from "../utils/permissions.js";
 export const ROLES = Object.freeze({
-  ADMIN: 'admin',
-  STAFF: 'staff',
-  CUSTOMER: 'customer',
+  ADMIN: "admin",
+  STAFF: "staff",
+  CUSTOMER: "customer",
 });
 
 const userSchema = new mongoose.Schema(
@@ -25,6 +25,10 @@ const userSchema = new mongoose.Schema(
       default: ROLES.CUSTOMER,
       index: true,
     },
+    emailOtpHash: { type: String, select: false },
+    emailOtpExpires: Date,
+    emailOtpSentAt: Date,
+    emailOtpAttempts: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
     permissions: { type: [{ type: String, enum: PERMISSIONS }], default: [] },
     // E-mail verification
@@ -43,11 +47,11 @@ const userSchema = new mongoose.Schema(
     failedLogins: { type: Number, default: 0, select: false },
     lockUntil: { type: Date, select: false },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-userSchema.pre('save', async function hashPassword(next) {
-  if (!this.isModified('password')) return next();
+userSchema.pre("save", async function hashPassword(next) {
+  if (!this.isModified("password")) return next();
   this.password = await bcrypt.hash(this.password, 12);
   if (!this.isNew) this.passwordChangedAt = new Date(); // invalidates existing JWTs
   next();
@@ -57,7 +61,7 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
-userSchema.set('toJSON', {
+userSchema.set("toJSON", {
   transform: (_doc, ret) => {
     delete ret.password;
     delete ret.emailVerifyTokenHash;
@@ -71,4 +75,4 @@ userSchema.set('toJSON', {
   },
 });
 
-export default mongoose.model('User', userSchema);
+export default mongoose.model("User", userSchema);

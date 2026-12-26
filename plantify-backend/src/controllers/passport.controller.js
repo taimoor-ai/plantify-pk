@@ -220,7 +220,9 @@ export const issueBillPassports = asyncHandler(async (req, res) => {
 export const getBillShare = asyncHandler(async (req, res) => {
   const bill = await loadIssuedBill(req.params.id);
   bill.shareCode = await ensureShareCode(bill);
-  res.json({ success: true, data: { ...billShareSummary(bill), qr: await billQrDataUrl(bill.shareCode) } });
+  const data= billShareSummary(bill);
+  console.log('Bill share summary:', data);
+  res.json({ success: true, data: { ...data, qr: await billQrDataUrl(bill.shareCode) } });
 });
 
 // PNG of the bill QR for printing: GET /api/bills/:id/qr
