@@ -32,11 +32,14 @@ import {
   X,
 } from "lucide-react";
 import { cx } from "../ui";
+import { useScrollLock } from "../hooks/useScrollLock";
+import BillsModal from "../components/BillModel";
 import { inventoryKey, usePlants, type PosPlant } from "../hooks/usePlants";
 import {
   BillStepError,
   billToDoc,
   cancelBill,
+  confirmSale,
   convertBillToSale,
   saveBill,
   type BillInput,
@@ -597,7 +600,12 @@ export default function POS() {
   const [saveError, setSaveError] = useState("");
   const [actionError, setActionError] = useState("");
   const [confirmVoid, setConfirmVoid] = useState(false);
+  const [showBills, setShowBills] = useState(false);
+  // "draft" = created, waiting for Confirm. "unpaid" = confirmed but the payment failed.
+  const [pending, setPending] = useState<"draft" | "unpaid" | null>(null);
   const failedRef = useRef<ResumePoint | null>(null); // a draft that exists on the server but is not finished
+
+  useScrollLock(Boolean(doc)); // bill preview
 
   const byId = useMemo(
     () => Object.fromEntries(plants.map((p) => [p.id, p])),
@@ -712,7 +720,8 @@ export default function POS() {
       type: mode,
       customerName: customer.trim() || "Walk-in Customer",
       items: lines.map((l) => ({
-        plantId: l.custom ? undefined : l.id,
+        plantId: l.custom ? undefined : l.plant.plantId,
+        sectionId: l.custom ? undefined : l.plant.sectionId,
         name: l.plant.name,
         quantity: l.qty,
         unitPrice: l.plant.price,
@@ -773,9 +782,7 @@ export default function POS() {
           shareUrl,
         ),
       );
-      // the server reduced the stock when the bill was confirmed
-      if (snapshot.mode === "sale")
-        qc.invalidateQueries({ queryKey: inventoryKey });
+      setPending(snapshot.mode === "sale" ? "draft" : null);
     },
     onError: (e) => {
       if (e instanceof BillStepError) {
@@ -828,6 +835,42 @@ export default function POS() {
 
   const generate = () => save.mutate();
 
+  const confirmDraft = useMutation({
+    mutationFn: () => {
+      if (!doc?.id) throw new Error("This bill has not been saved yet.");
+      return confirmSale(
+        doc.id,
+        pay.toLowerCase() as PayMethod,
+        Math.round(doc.total * 100) / 100,
+        pending === "unpaid",
+      );
+    },
+    onSuccess: ({ bill, shareUrl }) => {
+      setActionError("");
+      setPending(null);
+      setDoc((d) => (d ? billToDoc(bill, { ...d, pay }, shareUrl) : d));
+      qc.invalidateQueries({ queryKey: inventoryKey });
+    },
+    onError: (e) => {
+      if (e instanceof BillStepError && e.step === "payment") {
+        setPending("unpaid");
+        qc.invalidateQueries({ queryKey: inventoryKey });
+      }
+      setActionError(e.message);
+    },
+  });
+
+  // Closing a draft discards it on the server and keeps the cart for editing
+  const close = () => {
+    if (confirmDraft.isPending || pending === "unpaid") return;
+    if (doc && !doc.id) return setDoc(null); // reprint from the bills list: keep the cart
+    if (pending !== "draft") return reset();
+    if (doc?.id) cancelBill(doc.id, "Draft not confirmed").catch(() => {});
+    setDoc(null);
+    setPending(null);
+    setActionError("");
+  };
+
   const download = async () => {
     if (!doc || !frontRef.current || !backRef.current) return;
     setDownloading(true);
@@ -842,6 +885,7 @@ export default function POS() {
 
   const reset = () => {
     setDoc(null);
+    setPending(null);
     setActionError("");
     setConfirmVoid(false);
     setCart([]);
@@ -880,6 +924,13 @@ export default function POS() {
                   )}
                 />
               </label>
+              <button
+                onClick={() => setShowBills(true)}
+                className={cx("flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium text-f900 hover:text-f600", surface, raisedSm)}
+              >
+                <ReceiptText size={16} />
+                <span className="hidden sm:inline">Bills</span>
+              </button>
               <button
                 onClick={() => setShowCustom((v) => !v)}
                 aria-pressed={showCustom}
@@ -1314,6 +1365,8 @@ export default function POS() {
         </aside>
       </div>
 
+      {showBills && <BillsModal onClose={() => setShowBills(false)} onPrint={setDoc} />}
+
       {/* ---------- Bill preview, print and download ---------- */}
       {createPortal(
         <>
@@ -1324,8 +1377,8 @@ export default function POS() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[100] overflow-y-auto bg-black/45 backdrop-blur-sm"
-                onClick={reset}
+                className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-black/45 backdrop-blur-sm"
+                onClick={pending ? undefined : close}
               >
                 <div className="grid min-h-full place-items-center p-4">
                   <motion.div
@@ -1351,7 +1404,11 @@ export default function POS() {
                       </motion.span>
                       <div className="min-w-0 flex-1">
                         <div className="text-base font-bold text-f900">
-                          {doc.mode === "sale"
+                          {pending === "draft"
+                            ? "Draft bill: please confirm"
+                            : pending === "unpaid"
+                              ? "Confirmed, payment pending"
+                              : doc.mode === "sale"
                             ? "Bill ready"
                             : "Quotation ready"}
                         </div>
@@ -1365,7 +1422,7 @@ export default function POS() {
                         </div>
                       </div>
                       <button
-                        onClick={reset}
+                        onClick={close}
                         aria-label="Close"
                         className="cursor-pointer p-1 text-mute hover:text-f900"
                       >
@@ -1378,7 +1435,7 @@ export default function POS() {
                         {
                           label: "Front",
                           rot: -1.5,
-                          node: <BillFront doc={doc} torn />,
+                          node: <BillFront doc={doc} torn pending={pending} />,
                         },
                         {
                           label: "Back",
@@ -1406,6 +1463,58 @@ export default function POS() {
                       ))}
                     </div>
 
+                    {pending ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-mute">Paid by</span>
+                          {(["Cash", "Card", "Online"] as Pay[]).map((m) => (
+                            <button
+                              key={m}
+                              onClick={() => setPay(m)}
+                              className={cx(
+                                "h-9 cursor-pointer rounded-full px-3 text-xs font-medium",
+                                surface,
+                                pay === m ? cx(inset, "text-f600") : cx(raisedSm, "text-f900"),
+                              )}
+                            >
+                              {m}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                          {pending === "draft" ? (
+                            <button
+                              onClick={close}
+                              disabled={confirmDraft.isPending}
+                              className={cx("h-12 cursor-pointer rounded-full px-6 text-sm font-semibold text-f900 disabled:opacity-60", surface, raisedSm)}
+                            >
+                              Back to cart
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => voidBill.mutate()}
+                              disabled={voidBill.isPending || confirmDraft.isPending}
+                              className="cursor-pointer text-xs text-red-600 hover:underline disabled:opacity-60"
+                            >
+                              Void bill
+                            </button>
+                          )}
+                          <motion.button
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => confirmDraft.mutate()}
+                            disabled={confirmDraft.isPending}
+                            className="h-12 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-8 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-wait disabled:opacity-70"
+                          >
+                            {confirmDraft.isPending
+                              ? "Confirming…"
+                              : pending === "unpaid"
+                                ? "Retry payment"
+                                : "Confirm bill"}
+                          </motion.button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <motion.button
                         whileHover={{ scale: 1.02 }}
@@ -1440,10 +1549,10 @@ export default function POS() {
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.97 }}
-                        onClick={reset}
+                        onClick={doc.id ? reset : close}
                         className="h-12 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)]"
                       >
-                        New sale
+                        {doc.id ? "New sale" : "Done"}
                       </motion.button>
                     </div>
 
@@ -1516,6 +1625,8 @@ export default function POS() {
                           </button>
                         )}
                       </div>
+                    )}
+                      </>
                     )}
                     {actionError && (
                       <p role="alert" className="mt-2 text-xs text-red-600">

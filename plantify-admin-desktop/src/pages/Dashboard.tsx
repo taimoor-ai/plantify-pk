@@ -1,10 +1,13 @@
 import { useCan } from "../hooks/useCan";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Badge, PlantArt, cx, rs } from "../ui";
-import { lastMonth, orders, statusTone, thisMonth } from "../data/data";
+import { lastMonth, Status, statusTone, thisMonth } from "../data/data";
+import { orderApi, type OrderStatus } from "../types/orderApi";
+import OrderModal, { orderNo, customer, total, day } from "../components/OrderModel";
 import AnimatedSelect from "../components/AnimatedSelect";
 import StatsCards from "../components/statsCard";
 
@@ -31,6 +34,12 @@ const itemVariants = {
     y: 0,
     transition: { duration: 0.28, ease: snap },
   },
+};
+
+// Same badge colours as the Orders page
+const TONE: Record<OrderStatus, string> = {
+  placed: "Pending", confirmed: "Confirmed", packed: "Confirmed", dispatched: "Dispatch",
+  delivered: "Delivered", cancelled: "Cancelled", returned: "Cancelled",
 };
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
@@ -167,14 +176,32 @@ function Chart() {
 }
 
 export default function Dashboard({ go }: { go: (p: string) => void }) {
-  const { canOpen } = useCan();
+  const { me, canOpen } = useCan();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const params = { page: "1", limit: "3" };
+  const query = useQuery({
+    queryKey: ["orders", "list", params],
+    queryFn: () => orderApi.list(params),
+    enabled: canOpen("orders"),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const d = query.data;
+  const recent: any[] = (Array.isArray(d) ? d : d?.items ?? d?.data ?? []).slice(0, 3);
+  const emptyText = !canOpen("orders")
+    ? "You do not have access to orders."
+    : query.isLoading
+      ? "Loading orders…"
+      : query.error
+        ? query.error.message
+        : "No orders yet.";
   return (
     <div className="rounded-[36px] bg-[#e4ebe6] p-7">
       <motion.div variants={containerVariants} initial="hidden" animate="visible">
         {/* Header */}
         <motion.header variants={itemVariants} className="mb-7 flex items-end justify-between">
           <div>
-            <h1 className="text-[26px] font-bold tracking-tight text-f900">Welcome back, Taimoor</h1>
+            <h1 className="text-[26px] font-bold tracking-tight text-f900">Welcome back{me?.name ? `, ${me.name}` : ""}</h1>
             <p className="text-mute">Here's what's happening with your nursery today.</p>
           </div>
 
@@ -267,37 +294,39 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
             </div>
 
             <ul className="space-y-3">
-              {orders.slice(0, 3).map((o, index) => (
+              {recent.map((o, index) => (
                 <motion.li
-                  key={o.id}
+                  key={o._id}
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.25, delay: 0.18 + index * 0.05, ease: snap }}
-                  className={cx("flex items-center gap-4 rounded-2xl bg-[#e4ebe6] px-4 py-3", raisedXs)}
                 >
-                  <span
-                    className={cx(
-                      "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e4ebe6] text-sm font-bold text-f800",
-                      insetSm,
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(o._id)}
+                    aria-label={`Open order ${orderNo(o)}`}
+                    className={cx("flex w-full cursor-pointer items-center gap-4 rounded-2xl bg-[#e4ebe6] px-4 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedXs)}
                   >
-                    {o.customer[0]}
-                  </span>
+                    <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e4ebe6] text-sm font-bold text-f800", insetSm)}>
+                      {String(customer(o) ?? "?").charAt(0).toUpperCase()}
+                    </span>
 
-                  <div className="flex-1">
-                    <p className="font-semibold text-f900">{o.customer}</p>
-                    <p className="num text-xs text-mute">
-                      {o.id} · {o.date}
-                    </p>
-                  </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-f900">{customer(o)}</span>
+                      <span className="num block text-xs text-mute">
+                        {orderNo(o)} · {day(o.createdAt)}
+                      </span>
+                    </span>
 
-                  <p className="num font-semibold text-f900">{rs(o.amount)}</p>
+                    <span className="num font-semibold text-f900">{rs(total(o))}</span>
 
-                  <span className="w-24 text-right">
-                    <Badge tone={statusTone[o.status]}>{o.status}</Badge>
-                  </span>
+                    <span className="w-28 text-right capitalize">
+                      <Badge tone={statusTone[TONE[o.status as OrderStatus] as Status]}>{o.status}</Badge>
+                    </span>
+                  </button>
                 </motion.li>
               ))}
+              {recent.length === 0 && <li className="py-8 text-center text-sm text-mute">{emptyText}</li>}
             </ul>
           </Panel>
 
@@ -332,6 +361,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
           </Panel>
         </motion.div>
       </motion.div>
+      {openId && <OrderModal id={openId} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

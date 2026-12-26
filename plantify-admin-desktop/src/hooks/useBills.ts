@@ -24,7 +24,7 @@ export type ResumePoint = { billId?: string; step: Step };
 export type BillInput = {
   type: "sale" | "quotation";
   customerName: string; // typed name; the backend takes a customer id, so this goes into notes
-  items: { inventoryId?: string; name: string; quantity: number; unitPrice: number }[];
+  items: { plantId?: string; sectionId?: string; name: string; quantity: number; unitPrice: number }[];
   discountAmount: number; // rupees
   deliveryCharge: number; // rupees
 };
@@ -81,8 +81,9 @@ function toBillBody(i: BillInput) {
     type: isQuote ? "quotation" : "bill",
 
     items: i.items.map((x) => ({
-      ...(x.inventoryId
-        ? { plantId: x.inventoryId }
+      // `plant` links the line to the catalog, so confirm can reduce its stock
+      ...(x.plantId
+        ? { plant: x.plantId, ...(x.sectionId ? { section: x.sectionId } : {}) }
         : { name: x.name }),
 
       quantity: x.quantity,
@@ -150,8 +151,7 @@ async function bundle(billId: string) {
 }
 
 /**
- * Bill:      create -> confirm (stock reduced) -> payment.
- * Quotation: create only.
+ * Bills and quotations are only created here. A bill is confirmed later with confirmSale().
  * If a later step fails the draft already exists, so pass `resume` to continue from that step
  * instead of creating a duplicate.
  */
@@ -168,19 +168,25 @@ export async function saveBill(
       if (!billId) throw new Error("Server did not return the bill id.");
       step = "confirm";
     }
-    if (input.type === "sale") {
-      if (step === "confirm") {
-        await confirmBill(billId!);
-        step = "payment";
-      }
-      if (step === "payment") {
-        await addBillPayment(billId!, { method: o.pay, amount: o.total });
-      }
-    }
   } catch (e) {
     throw new BillStepError(errMsg(e, FALLBACK[step]), billId, step);
   }
   return bundle(billId!);
+}
+
+/** Draft bill -> confirm (stock reduced) -> payment. `confirmed` skips confirm when only the payment failed. */
+export async function confirmSale(id: string, method: PayMethod, total: number, confirmed = false) {
+  let step: Step = confirmed ? "payment" : "confirm";
+  try {
+    if (step === "confirm") {
+      await confirmBill(id);
+      step = "payment";
+    }
+    await addBillPayment(id, { method, amount: total });
+  } catch (e) {
+    throw new BillStepError(errMsg(e, FALLBACK[step]), id, step);
+  }
+  return bundle(id);
 }
 
 /** Quotation -> bill: convert, confirm, then take payment. */

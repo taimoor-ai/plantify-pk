@@ -12,9 +12,13 @@ export type PosPlant = {
   price: number;
   stock: number;
   image?: string;
+  plantId?: string; // Plant id: the server needs this to reduce stock (`id` is the inventory record)
+  sectionId?: string;
 };
 
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as any) : null);
+// works whether the server sends a populated object or just the id string
+const refId = (v: any): string | undefined => (typeof v === "string" ? v : v?._id);
 
 /**
  * Maps one /inventory record to the POS shape.
@@ -34,6 +38,8 @@ function toPos(item: any): PosPlant {
     price: Number(item.price ?? item.sellingPrice ?? item.salePrice ?? plant.price ?? 0),
     stock: Number(item.quantity ?? item.stock ?? item.qty ?? item.available ?? 0),
     image,
+    plantId: refId(item.plant),
+    sectionId: refId(item.section),
   };
 }
 

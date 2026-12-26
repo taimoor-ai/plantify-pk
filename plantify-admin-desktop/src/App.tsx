@@ -30,7 +30,7 @@ import Orders from "./pages/Orders";
 import Irrigation from "./pages/Irrigation";
 import Detection from "./pages/Detection";
 import Settings from "./pages/Settings";
-import { Customers} from "./pages/Misc";
+import { Customers } from "./pages/Misc";
 import NotificationBell from "./components/NotificationBell";
 import ChangePasswordModal from "./components/changePasswordModel";
 // imports
@@ -179,7 +179,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
   });
   const { me, canOpen } = useCan();
   // If the chosen page is not allowed, show the first page that is
-  const current: Id | undefined = canOpen(page) ? page : nav.find((n) => canOpen(n.id))?.id;
+  const current: Id | undefined = canOpen(page)
+    ? page
+    : nav.find((n) => canOpen(n.id))?.id;
 
   useEffect(() => {
     if (me && !["admin", "staff"].includes(me.role)) {
@@ -217,11 +219,11 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
   const views = {
     dashboard: <Dashboard go={(p) => setPage(p as Id)} />,
-    pos: <POS/>,
-    plants: <Plants/>,
-    orders: <Orders/>,
-    employees: <Employees/>,
-    irrigation: <Irrigation/>,
+    pos: <POS />,
+    plants: <Plants />,
+    orders: <Orders />,
+    employees: <Employees />,
+    irrigation: <Irrigation />,
     ai: <Detection />,
     rentals: <Soon title="Rentals" />,
     reports: <Soon title="Reports & Analytics" />,
@@ -266,16 +268,18 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                 className="mt-3 flex shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-1.5"
                 aria-label="Main"
               >
-                {nav.filter((n) => canOpen(n.id)).map(({ id, label, icon }) => (
-                  <RailButton
-                    key={id}
-                    icon={icon}
-                    label={label}
-                    expanded={expanded}
-                    active={current === id}
-                    onClick={() => setPage(id)}
-                  />
-                ))}
+                {nav
+                  .filter((n) => canOpen(n.id))
+                  .map(({ id, label, icon }) => (
+                    <RailButton
+                      key={id}
+                      icon={icon}
+                      label={label}
+                      expanded={expanded}
+                      active={current === id}
+                      onClick={() => setPage(id)}
+                    />
+                  ))}
               </nav>
 
               {/* Utilities */}
@@ -322,7 +326,9 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                   <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#e4ebe6]" />
                 </button>
                 <ProfileMenu
-                  onOpenSettings={canOpen("settings") ? () => setPage("settings") : undefined}
+                  onOpenSettings={
+                    canOpen("settings") ? () => setPage("settings") : undefined
+                  }
                   onChangePassword={() => setChangingPassword(true)}
                   onLogout={() => setConfirming(true)}
                 />
@@ -345,8 +351,16 @@ export default function App({ onLogout }: { onLogout: () => void }) {
           </div>
         </div>
       </div>
-
       <LogoutSnap
+        open={confirming}
+        targetRef={root}
+        onClose={() => setConfirming(false)}
+        onDone={async () => {
+           qc.clear(); // purane user ka cached data (name, stats) saaf
+          onLogout();
+        }}
+      />
+      {/* <LogoutSnap
         open={confirming}
         targetRef={root}
         onClose={() => setConfirming(false)}
@@ -354,7 +368,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
           qc.clear(); // purane user ka cached data (name, stats) saaf
           onLogout();
         }}
-      />
+      /> */}
       {changingPassword && (
         <ChangePasswordModal onClose={() => setChangingPassword(false)} />
       )}

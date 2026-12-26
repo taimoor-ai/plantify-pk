@@ -37,6 +37,7 @@ export type BillDoc = {
   date: string;
   customer: string;
   pay: string;
+  note?: string; // replaces the "Paid by" line, e.g. on a reprint with a balance due
   lines: { name: string; category?: string; qty: number; price: number }[];
   subtotal: number;
   disc: number;
@@ -126,17 +127,25 @@ function LeafWave() {
 }
 
 /* ---------------- Front: the invoice ---------------- */
-export const BillFront = forwardRef<HTMLDivElement, { doc: BillDoc; torn?: boolean }>(function BillFront(
-  { doc, torn },
+export const BillFront = forwardRef<
+  HTMLDivElement,
+  { doc: BillDoc; torn?: boolean; pending?: "draft" | "unpaid" | null }
+>(function BillFront(
+  { doc, torn, pending },
   ref,
 ) {
   const isSale = doc.mode === "sale";
   return (
     <div
       ref={ref}
-      className="bill w-[360px] shrink-0 bg-white"
+      className="bill relative w-[360px] shrink-0 bg-white"
       style={{ color: INK, clipPath: torn ? TORN : undefined }}
     >
+      {pending === "draft" && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
+          <span className="-rotate-[30deg] text-[96px] font-extrabold tracking-widest text-red-600/20">DRAFT</span>
+        </div>
+      )}
       <div className={cx("px-6", torn ? "pt-10" : "pt-7")}>
         {/* Brand */}
         <div className="text-center">
@@ -162,7 +171,7 @@ export const BillFront = forwardRef<HTMLDivElement, { doc: BillDoc; torn?: boole
         {/* Title */}
         <div className="mt-3 flex justify-center">
           <span className="rounded-lg px-6 py-1 text-[19px] font-extrabold tracking-wide text-white" style={{ background: MID }}>
-            {isSale ? "SALES INVOICE" : "QUOTATION"}
+            {pending === "draft" ? "DRAFT BILL" : isSale ? "SALES INVOICE" : "QUOTATION"}
           </span>
         </div>
 
@@ -216,7 +225,13 @@ export const BillFront = forwardRef<HTMLDivElement, { doc: BillDoc; torn?: boole
           <span>PKR {num(doc.total)}</span>
         </div>
         <div className="mt-1.5 text-center text-[12px] opacity-75">
-          {isSale ? `Paid by ${doc.pay}` : "This quotation is valid for 7 days."}
+          {pending === "draft"
+            ? "Not confirmed yet. No payment recorded."
+            : pending === "unpaid"
+              ? "Payment pending."
+              : isSale
+                ? (doc.note ?? `Paid by ${doc.pay}`)
+                : "This quotation is valid for 7 days."}
         </div>
 
         {/* Thank you */}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import { Eye, EyeOff, Mail, User, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Mail, User, type LucideIcon } from "lucide-react";
 import plantifyLogo from "../assets/fonts/icons/logo2.png";
 import "./Auth.css";
 import "../index.css"
@@ -9,17 +9,18 @@ export interface LoginData {
   password: string;
 }
 
-export interface RegisterData {
-  username: string;
+export interface VerifyData {
   email: string;
-  password: string;
+  otp: string;
 }
 
 interface AuthProps {
   /** Call your API here. Throw an Error to show its message in the toast. */
   onLogin?: (data: LoginData) => void | Promise<void>;
-  /** Call your API here. Throw an Error to show its message in the toast. */
-  onRegister?: (data: RegisterData) => void | Promise<void>;
+  /** Ask the server to e-mail an OTP. Throw an Error on failure. */
+  onSendOtp: (email: string) => void | Promise<void>;
+  /** Check the OTP on the server. Throw an Error if it is wrong or expired. */
+  onVerifyOtp: (data: VerifyData) => void | Promise<void>;
 }
 
 /** --D = exit delay step, --S = enter delay step (drives the staggered animation) */
@@ -38,6 +39,7 @@ function Field({
   onChange,
   autoComplete,
   delays,
+  otp,
 }: {
   id: string;
   label: string;
@@ -47,6 +49,7 @@ function Field({
   onChange: (value: string) => void;
   autoComplete?: string;
   delays: CSSProperties;
+  otp?: boolean;
 }) {
   const [show, setShow] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -61,6 +64,9 @@ function Field({
         type={isPassword && show ? "text" : type}
         placeholder=" "
         required
+        inputMode={otp ? "numeric" : undefined}
+        pattern={otp ? "[0-9]{6}" : undefined}
+        maxLength={otp ? 6 : undefined}
         autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -90,21 +96,17 @@ function Field({
   );
 }
 
-export default function Auth({ onLogin, onRegister }: AuthProps) {
+export default function Auth({ onLogin, onSendOtp, onVerifyOtp }: AuthProps) {
   const [isRegister, setIsRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [login, setLogin] = useState<LoginData>({ email: "", password: "" });
-  const [reg, setReg] = useState<RegisterData>({
-    username: "",
-    email: "",
-    password: "",
-  });
+  const [confirm, setConfirm] = useState<VerifyData>({ email: "", otp: "" });
+  const [otpSent, setOtpSent] = useState(false);
   const [toast, setToast] = useState({ show: false, text: "" });
 
   const loginBox = useRef<HTMLElement>(null);
   const registerBox = useRef<HTMLElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const switchTimer = useRef<number | undefined>(undefined);
 
   // Hidden panel is inert so keyboard and screen readers skip it.
   // Set via ref because the `inert` prop isn't typed/supported in every React version.
@@ -119,7 +121,6 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
   useEffect(
     () => () => {
       window.clearTimeout(toastTimer.current);
-      window.clearTimeout(switchTimer.current);
     },
     [],
   );
@@ -151,29 +152,37 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
     }
   }
 
-  async function submitRegister(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function sendOtp() {
+    const email = confirm.email.trim();
+    await onSendOtp(email);
+    setOtpSent(true);
+    setConfirm({ email, otp: "" });
+    showToast("If this account needs verification, a code has been sent. Wait 1 minute before resending.");
+  }
+
+  async function run(action: () => Promise<void>) {
     if (busy) return;
-    const username = reg.username.trim();
     setBusy(true);
     try {
-      await onRegister?.({
-        username,
-        email: reg.email.trim(),
-        password: reg.password,
-      });
-      showToast(
-        `Account created for ${username || "new admin"}. Switching to Sign In.`,
-      );
-      setReg({ username: "", email: "", password: "" });
-      switchTimer.current = window.setTimeout(() => setIsRegister(false), 700);
+      await action();
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Sign up failed. Please try again.",
-      );
+      showToast(err instanceof Error ? err.message : "Request failed. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function submitConfirm(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    run(async () => {
+      if (!otpSent) return sendOtp();
+      await onVerifyOtp({ email: confirm.email, otp: confirm.otp });
+      showToast("E-mail verified. You can sign in now.");
+      setLogin({ email: confirm.email, password: "" });
+      setConfirm({ email: "", otp: "" });
+      setOtpSent(false);
+      setIsRegister(false);
+    });
   }
 
   return (
@@ -221,13 +230,13 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
               </button>
 
               <p className="switch-row anim" style={anim(5, 22)}>
-                Don&apos;t have an account?
+                Email not verified?
                 <button
                   type="button"
                   className="switch-btn"
                   onClick={() => setIsRegister(true)}
                 >
-                  Sign Up
+                  Confirm Email
                 </button>
               </p>
             </form>
@@ -248,59 +257,65 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
             </p>
           </aside>
 
-          {/* Register */}
+          {/* Confirm e-mail */}
           <section
             className="form-box register"
-            aria-label="Create account"
+            aria-label="Confirm email"
             ref={registerBox}
           >
             <span className="eyebrow anim" style={anim(17, 0)}>
-              New Admin Account
+              Account Verification
             </span>
             <h1 className="form-title anim" style={anim(18, 1)}>
-              Register
+              Confirm Email
             </h1>
-            <form onSubmit={submitRegister}>
+            <form onSubmit={submitConfirm}>
               <Field
-                id="regUsername"
-                label="Username"
-                icon={User}
-                autoComplete="username"
-                value={reg.username}
-                onChange={(username) => setReg((s) => ({ ...s, username }))}
-                delays={anim(19, 2)}
-              />
-              <Field
-                id="regEmail"
+                id="confirmEmail"
                 label="Email"
                 type="email"
                 icon={Mail}
                 autoComplete="email"
-                value={reg.email}
-                onChange={(email) => setReg((s) => ({ ...s, email }))}
-                delays={anim(20, 3)}
+                value={confirm.email}
+                onChange={(email) => {
+                  setConfirm({ email, otp: "" });
+                  setOtpSent(false);
+                }}
+                delays={anim(19, 2)}
               />
-              <Field
-                id="regPassword"
-                label="Password"
-                type="password"
-                autoComplete="new-password"
-                value={reg.password}
-                onChange={(password) => setReg((s) => ({ ...s, password }))}
-                delays={anim(21, 4)}
-              />
+              {otpSent && (
+                <Field
+                  id="confirmOtp"
+                  label="6-digit code"
+                  icon={KeyRound}
+                  autoComplete="one-time-code"
+                  otp
+                  value={confirm.otp}
+                  onChange={(otp) => setConfirm((s) => ({ ...s, otp: otp.replace(/\D/g, "") }))}
+                  delays={anim(20, 3)}
+                />
+              )}
 
               <button
                 type="submit"
                 className="btn-submit anim"
-                style={anim(22, 5)}
+                style={anim(21, 4)}
                 disabled={busy}
               >
-                Register
+                {otpSent ? "Verify" : "Send Code"}
               </button>
 
+              {otpSent && (
+                <p className="switch-row anim" style={anim(22, 5)}>
+                  No code?
+                  <button type="button" className="switch-btn" disabled={busy} onClick={() => run(sendOtp)}>
+                    Resend
+                  </button>
+                </p>
+              )}
+
               <p className="switch-row anim" style={anim(23, 6)}>
-                Already have an account?
+                Already verified?
                 <button
                   type="button"
                   className="switch-btn"
@@ -318,10 +333,10 @@ export default function Auth({ onLogin, onRegister }: AuthProps) {
               Plantify Admin
             </span>
             <h2 className="brand-heading anim" style={anim(18, 1)}>
-              <em>Welcome!</em>
+              <em>Almost there!</em>
             </h2>
             <p className="info-copy anim" style={anim(19, 2)}>
-              Create your Plantify admin account in seconds and start growing your nursery business.
+              Confirm your email with a one-time code, then sign in to your Plantify account.
             </p>
           </aside>
         </main>

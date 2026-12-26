@@ -17,6 +17,7 @@
     "exceljs": "^4.4.0",
     "framer-motion": "^14.14.0",
     "html-to-image": "^2.0.1",
+    "html2canvas-pro": "^2.7.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.468.0",
     "qrcode.react": "^4.2.0",

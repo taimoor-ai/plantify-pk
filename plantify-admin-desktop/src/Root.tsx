@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import App from "./App";
 import Auth from "./pages/Auth";
-import { clearToken, getToken, login, register } from "./types/Api";
+import { clearToken, getToken, login, sendOtp, verifyOtp } from "./types/Api";
 import "../src/components/transitions.css";
 
 type View = "auth" | "welcome" | "app";
@@ -24,9 +24,8 @@ export default function Root() {
             await login({ email, password });
             setView("welcome");
           }}
-          onRegister={async (data) => {
-            await register(data);
-          }}
+          onSendOtp={sendOtp}
+          onVerifyOtp={verifyOtp}
         />
       </div>
     );
@@ -40,7 +39,9 @@ export default function Root() {
         </svg>
         <h2 className="welcome__title">Welcome back</h2>
         <p className="welcome__sub">Preparing your dashboard…</p>
-        <div className="welcome__bar"><span /></div>
+        <div className="welcome__bar">
+          <span />
+        </div>
       </div>
     );
 

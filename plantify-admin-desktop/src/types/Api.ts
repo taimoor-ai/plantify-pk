@@ -86,6 +86,27 @@ export async function getConditions(): Promise<{ _id: string; name: string }[]> 
   }
 }
 
+const AUTH_URL = "http://localhost:5000/api/auth"; // wahi base URL jo login use karta hai
+
+async function postAuth(path: string, body: object): Promise<void> {
+  const res = await fetch(AUTH_URL + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.message ?? "Request failed");
+  }
+}
+
+export function sendOtp(email: string) {
+  return postAuth("/resend-verification", { email });
+}
+
+export function verifyOtp(data: { email: string; otp: string }) {
+  return postAuth("/verify-email", data);
+}
 const MAX_SIDE = 1600;
 
 /** Shrinks a photo in the browser (max 1600px, WebP) so the upload is a few hundred KB instead of several MB. */
