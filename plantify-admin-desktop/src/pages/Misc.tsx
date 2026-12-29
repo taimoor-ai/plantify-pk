@@ -10,11 +10,11 @@ const inset = "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]"
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 function Shell({ children }: { children: ReactNode }) {
-  return <div className="rounded-[36px] bg-[#e4ebe6] p-7">{children}</div>;
+  return <div className="py-2">{children}</div>;
 }
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
+  return <section className={cx("rounded-xl bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
 }
 
 export function Customers() {
@@ -64,7 +64,7 @@ export function Soon({ title }: { title: string }) {
   return (
     <Shell>
       <PageHeader crumb={title} title={title} sub="Not part of this design pass yet" />
-      <div className={cx("grid place-items-center gap-4 rounded-[28px] bg-[#e4ebe6] px-6 py-20 text-center text-mute", inset)}>
+      <div className={cx("grid place-items-center gap-4 rounded-xl bg-[#e4ebe6] px-6 py-20 text-center text-mute", inset)}>
         <span className={cx("grid h-16 w-16 place-items-center rounded-full bg-[#e4ebe6] text-f600", raisedSm)}>
           <Hammer size={26} />
         </span>

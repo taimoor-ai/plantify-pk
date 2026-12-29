@@ -122,7 +122,7 @@ function StockBadge({ stock }: { stock: number }) {
       </span>
     );
   return (
-    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-f700">
       {stock} in stock
     </span>
   );
@@ -208,7 +208,7 @@ function PlantRow({
       exit="exit"
       transition={spring}
       className={cx(
-        "relative flex items-center gap-3 rounded-2xl p-2.5 pr-3 transition-colors hover:bg-[#e9f0eb]",
+        "relative flex items-center gap-3 rounded-xl p-2.5 pr-3 transition-colors hover:bg-[#e9f0eb]",
         surface,
         raisedSm,
         out && "opacity-60",
@@ -222,7 +222,7 @@ function PlantRow({
             animate={{ scaleY: 1, opacity: 1 }}
             exit={{ scaleY: 0, opacity: 0 }}
             transition={spring}
-            className="absolute top-3 bottom-3 left-0 w-1 rounded-r-full bg-green-500"
+            className="absolute top-3 bottom-3 left-0 w-1 rounded-r-full bg-f700"
           />
         )}
       </AnimatePresence>
@@ -283,7 +283,7 @@ function PlantRow({
               transition={spring}
               onClick={onAdd}
               aria-label={`Add ${plant.name} to cart`}
-              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-green-500 to-green-600 px-4 text-sm font-medium text-white shadow-[0_4px_14px_rgba(34,197,94,.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50"
+              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-f700 px-4 text-sm font-medium text-white shadow-[0_4px_14px_rgba(34,197,94,.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50"
             >
               <Plus size={15} /> Add
             </motion.button>
@@ -357,7 +357,7 @@ function SkeletonList() {
           animate={{ opacity: [0.5, 1, 0.5] }}
           transition={{ repeat: Infinity, duration: 1.4, delay: i * 0.08 }}
           className={cx(
-            "flex h-[68px] items-center gap-3 rounded-2xl p-2.5",
+            "flex h-[68px] items-center gap-3 rounded-xl p-2.5",
             surface,
             raisedSm,
           )}
@@ -506,7 +506,7 @@ function CustomItemForm({
       exit={{ height: 0, opacity: 0 }}
       className="-mx-2 -my-2 overflow-hidden px-2 py-2"
     >
-      <div className={cx("rounded-3xl p-4", surface, raisedSm)}>
+      <div className={cx("rounded-xl p-4", surface, raisedSm)}>
         <div className="mb-1 flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-semibold text-f900">
             <PackagePlus size={16} /> Custom item
@@ -556,7 +556,7 @@ function CustomItemForm({
           <motion.button
             whileTap={{ scale: 0.95 }}
             type="submit"
-            className="h-10 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-5 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(34,197,94,.45)]"
+            className="h-10 cursor-pointer rounded-full bg-f700 px-5 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(34,197,94,.45)]"
           >
             Add to bill
           </motion.button>
@@ -918,7 +918,7 @@ export default function POS() {
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search plants"
                   className={cx(
-                    "h-11 w-full rounded-2xl pr-4 pl-11 text-sm text-f900 outline-none placeholder:text-mute focus:ring-2 focus:ring-f600/40",
+                    "h-11 w-full rounded-xl pr-4 pl-11 text-sm text-f900 outline-none placeholder:text-mute focus:ring-2 focus:ring-f600/40",
                     surface,
                     inset,
                   )}
@@ -995,7 +995,7 @@ export default function POS() {
                     <motion.span
                       layoutId="pos-cat"
                       transition={spring}
-                      className="absolute inset-0 rounded-full bg-gradient-to-b from-green-500 to-green-600 shadow-[0_4px_18px_rgba(34,197,94,.45)]"
+                      className="absolute inset-0 rounded-full bg-f700 shadow-[0_4px_18px_rgba(34,197,94,.45)]"
                     />
                   )}
                   <span className="relative">{c}</span>
@@ -1009,7 +1009,7 @@ export default function POS() {
           {isError && (
             <div
               className={cx(
-                "grid place-items-center gap-3 rounded-3xl p-10 text-center",
+                "grid place-items-center gap-3 rounded-xl p-10 text-center",
                 surface,
                 raisedSm,
               )}
@@ -1019,7 +1019,7 @@ export default function POS() {
               </p>
               <button
                 onClick={() => refetch()}
-                className="h-10 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-5 text-sm font-semibold text-white"
+                className="h-10 cursor-pointer rounded-full bg-f700 px-5 text-sm font-semibold text-white"
               >
                 Try again
               </button>
@@ -1048,7 +1048,7 @@ export default function POS() {
                 <div className="grid place-items-center gap-2 py-16 text-center text-sm text-mute">
                   <Leaf size={28} />
                   {plants.length === 0
-                    ? "No plants in inventory yet. Add some in Plants & Inventory."
+                    ? "No plants in inventory yet. Add some in Inventory."
                     : q
                       ? `No plants match “${q}”. Try another name or category.`
                       : "No plants in this category."}
@@ -1061,7 +1061,7 @@ export default function POS() {
         {/* ---------- Bill / quotation ---------- */}
         <aside
           className={cx(
-            "flex flex-col gap-4 rounded-[28px] p-4 lg:sticky lg:top-1",
+            "flex flex-col gap-4 rounded-xl p-4 lg:sticky lg:top-1",
             surface,
             raised,
           )}
@@ -1080,7 +1080,7 @@ export default function POS() {
                   <motion.span
                     layoutId="pos-mode"
                     transition={spring}
-                    className="absolute inset-0 rounded-full bg-gradient-to-b from-green-500 to-green-600 shadow-[0_4px_16px_rgba(34,197,94,.45)]"
+                    className="absolute inset-0 rounded-full bg-f700 shadow-[0_4px_16px_rgba(34,197,94,.45)]"
                   />
                 )}
                 <span className="relative flex items-center gap-2">
@@ -1168,7 +1168,7 @@ export default function POS() {
                   exit={{ opacity: 0, x: -40, scale: 0.9 }}
                   transition={spring}
                   className={cx(
-                    "flex items-center gap-2.5 rounded-2xl p-2 text-sm",
+                    "flex items-center gap-2.5 rounded-xl p-2 text-sm",
                     surface,
                     raisedSm,
                   )}
@@ -1345,7 +1345,7 @@ export default function POS() {
             whileTap={lines.length ? { scale: 0.97 } : undefined}
             disabled={!lines.length || save.isPending}
             onClick={generate}
-            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-b from-green-500 to-green-600 font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-f700 font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
           >
             {save.isPending ? (
               <RefreshCw size={17} className="animate-spin" />
@@ -1388,7 +1388,7 @@ export default function POS() {
                     transition={spring}
                     onClick={(e) => e.stopPropagation()}
                     className={cx(
-                      "w-full max-w-[860px] rounded-[28px] p-5",
+                      "w-full max-w-[860px] rounded-xl p-5",
                       surface,
                       raised,
                     )}
@@ -1398,7 +1398,7 @@ export default function POS() {
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
                         transition={{ ...spring, delay: 0.15 }}
-                        className="grid h-10 w-10 place-items-center rounded-full bg-green-500 text-white"
+                        className="grid h-10 w-10 place-items-center rounded-full bg-f700 text-white"
                       >
                         <Check size={20} />
                       </motion.span>
@@ -1415,7 +1415,7 @@ export default function POS() {
                         <div className="flex items-center gap-2 truncate text-xs text-mute">
                           {doc.no}
                           {doc.status && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-700 capitalize">
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-f700 capitalize">
                               {doc.status}
                             </span>
                           )}
@@ -1503,7 +1503,7 @@ export default function POS() {
                             whileTap={{ scale: 0.97 }}
                             onClick={() => confirmDraft.mutate()}
                             disabled={confirmDraft.isPending}
-                            className="h-12 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-8 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-wait disabled:opacity-70"
+                            className="h-12 cursor-pointer rounded-full bg-f700 px-8 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-wait disabled:opacity-70"
                           >
                             {confirmDraft.isPending
                               ? "Confirming…"
@@ -1550,7 +1550,7 @@ export default function POS() {
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.97 }}
                         onClick={doc.id ? reset : close}
-                        className="h-12 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)]"
+                        className="h-12 cursor-pointer rounded-full bg-f700 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)]"
                       >
                         {doc.id ? "New sale" : "Done"}
                       </motion.button>
@@ -1582,7 +1582,7 @@ export default function POS() {
                               whileTap={{ scale: 0.95 }}
                               disabled={convert.isPending}
                               onClick={() => convert.mutate()}
-                              className="h-8 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-4 text-xs font-semibold text-white disabled:cursor-wait disabled:opacity-70"
+                              className="h-8 cursor-pointer rounded-full bg-f700 px-4 text-xs font-semibold text-white disabled:cursor-wait disabled:opacity-70"
                             >
                               {convert.isPending
                                 ? "Converting…"

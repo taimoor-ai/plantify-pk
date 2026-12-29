@@ -106,7 +106,7 @@ export default function StatsCards({ data }: { data?: StatCard[] }) {
             variants={itemVariants}
             whileHover={cardHover}
             className={cx(
-              "flex items-center gap-3 rounded-[28px] bg-[#e4ebe6] p-4 transition-shadow duration-200 xl:gap-4 xl:p-5",
+              "flex items-center gap-3 rounded-xl bg-[#e4ebe6] p-4 transition-shadow duration-200 xl:gap-4 xl:p-5",
               raised,
               raisedHover,
             )}

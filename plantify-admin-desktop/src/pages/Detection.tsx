@@ -17,7 +17,7 @@ const inset = "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]"
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
+  return <section className={cx("rounded-xl bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
 }
 
 function NeuButton({
@@ -34,7 +34,7 @@ function NeuButton({
       type="button"
       onClick={onClick}
       className={cx(
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
+        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
         raisedSm,
         "hover:text-f600 active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
@@ -88,9 +88,9 @@ export default function Detection() {
   }
 
   return (
-    <div className="rounded-[36px] bg-[#e4ebe6] p-7">
+    <div className="py-2">
       <PageHeader
-        crumb="AI Features / Plant Detection"
+        crumb="AI tools / Plant Detection"
         title="AI Plant Detection"
         sub="Identify plants and get care recommendations"
       />
@@ -110,13 +110,13 @@ export default function Detection() {
               pick(e.dataTransfer.files[0]);
             }}
             className={cx(
-              "grid min-h-80 place-items-center rounded-3xl bg-[#e4ebe6] p-6 text-center transition-all",
+              "grid min-h-80 place-items-center rounded-xl bg-[#e4ebe6] p-6 text-center transition-all",
               inset,
               over && "ring-2 ring-f600/50",
             )}
           >
             {img ? (
-              <img src={img} alt="Uploaded plant" className={cx("max-h-72 rounded-2xl object-contain", raisedSm)} />
+              <img src={img} alt="Uploaded plant" className={cx("max-h-72 rounded-xl object-contain", raisedSm)} />
             ) : (
               <div>
                 <span
@@ -196,7 +196,7 @@ export default function Detection() {
                 </div>
                 <div className={cx("h-3.5 rounded-full bg-[#e4ebe6] p-[3px]", insetSm)}>
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#2fb96d] to-[#1e9a56] shadow-[0_0_8px_rgba(30,154,86,.5)] transition-all duration-700"
+                    className="h-full rounded-full bg-f700 shadow-[0_0_8px_rgba(30,154,86,.5)] transition-all duration-700"
                     style={{ width: res.conf + "%" }}
                   />
                 </div>
@@ -207,7 +207,7 @@ export default function Detection() {
                 {res.tips.map((t) => (
                   <li
                     key={t}
-                    className={cx("flex items-start gap-3 rounded-2xl bg-[#e4ebe6] px-3.5 py-3", raisedXs)}
+                    className={cx("flex items-start gap-3 rounded-xl bg-[#e4ebe6] px-3.5 py-3", raisedXs)}
                   >
                     <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-f600" />
                     <span className="text-f900">{t}</span>
@@ -223,7 +223,7 @@ export default function Detection() {
           <h2 className="mb-4 text-base font-bold text-f900">Related plants</h2>
           <div className="grid grid-cols-2 gap-4">
             {related.map((r) => (
-              <div key={r.n} className={cx("rounded-2xl bg-[#e4ebe6] p-2.5 text-center", raisedSm)}>
+              <div key={r.n} className={cx("rounded-xl bg-[#e4ebe6] p-2.5 text-center", raisedSm)}>
                 <PlantArt kind={r.k} className={cx("h-16 w-full rounded-xl bg-[#e4ebe6]", insetSm)} />
                 <p className="mt-2 text-xs font-medium text-f900">{r.n}</p>
               </div>

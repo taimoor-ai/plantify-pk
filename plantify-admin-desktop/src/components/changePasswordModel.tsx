@@ -10,7 +10,7 @@ const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 const focusRing = "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50";
 const primary = cx(
-  "h-11 flex-1 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(34,197,94,.45)] disabled:cursor-wait disabled:opacity-60",
+  "h-11 flex-1 cursor-pointer rounded-full bg-f700 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(34,197,94,.45)] disabled:cursor-wait disabled:opacity-60",
   focusRing,
 );
 
@@ -58,7 +58,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
         initial={{ opacity: 0, y: 16, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", stiffness: 420, damping: 34 }}
-        className="w-full max-w-sm rounded-3xl bg-[#e4ebe6] p-6 text-f900 shadow-2xl"
+        className="w-full max-w-sm rounded-xl bg-[#e4ebe6] p-6 text-f900 shadow-2xl"
       >
         <div className="mb-5 flex items-center gap-3">
           <span className={cx("grid h-12 w-12 place-items-center rounded-full text-f600", raisedSm)}>
@@ -93,7 +93,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
                       setForm({ ...form, [name]: e.target.value });
                       save.reset();
                     }}
-                    className={cx("h-11 w-full rounded-2xl bg-[#e4ebe6] pr-4 pl-11 text-sm font-normal text-f900", insetSm, focusRing)}
+                    className={cx("h-11 w-full rounded-xl bg-[#e4ebe6] pr-4 pl-11 text-sm font-normal text-f900", insetSm, focusRing)}
                   />
                 </span>
               </label>

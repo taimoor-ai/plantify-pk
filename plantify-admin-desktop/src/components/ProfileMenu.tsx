@@ -142,12 +142,12 @@ export default function ProfileMenu({
             transition={{ type: "spring", stiffness: 520, damping: 36 }}
             style={{ transformOrigin: "top right" }}
             className={cx(
-              "absolute top-full right-0 z-50 mt-3 w-72 rounded-3xl bg-[#e4ebe6] p-3",
+              "absolute top-full right-0 z-50 mt-3 w-72 rounded-xl bg-[#e4ebe6] p-3",
               popup,
             )}
           >
             {/* Identity of the logged-in user */}
-            <div className={cx("mb-2 rounded-2xl bg-[#e4ebe6] p-4", insetSm)}>
+            <div className={cx("mb-2 rounded-xl bg-[#e4ebe6] p-4", insetSm)}>
               <div className="flex items-center gap-3">
                 <span
                   className={cx(

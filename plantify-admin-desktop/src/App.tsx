@@ -36,32 +36,25 @@ import ChangePasswordModal from "./components/changePasswordModel";
 // imports
 import Employees from "./pages/Employees";
 import { Soon } from "./pages/Misc"; // replaces { Customers, Soon }
+import SupplierRental from "./pages/SupplierRental";
 
 const nav = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "pos", label: "POS", icon: ReceiptText },
-  { id: "plants", label: "Plants & Inventory", icon: Sprout },
-  { id: "orders", label: "Orders & Sales", icon: ShoppingCart },
-  { id: "employees", label: "Employee Management", icon: Users },
-  { id: "irrigation", label: "Smart Irrigation", icon: Droplets },
-  { id: "ai", label: "AI Features", icon: Sparkles },
-  { id: "rentals", label: "Rentals", icon: CalendarClock },
-  { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
+  { id: "plants", label: "Inventory", icon: Sprout },
+  { id: "orders", label: "Orders", icon: ShoppingCart },
+  { id: "employees", label: "Employees", icon: Users },
+  { id: "irrigation", label: "Irrigation", icon: Droplets },
+  { id: "ai", label: "AI tools", icon: Sparkles },
+  { id: "rentals", label: "Suppliers & rentals", icon: CalendarClock },
+  { id: "reports", label: "Reports", icon: BarChart3 },
   { id: "settings", label: "Settings", icon: Cog },
 ] as const;
 type Id = (typeof nav)[number]["id"];
 
 // Soft mesh gradient: mint top-left, pale blue right, peach bottom-right.
 // Radial gradients are already smooth, so no blur filter is needed (cheaper on a full-screen layer).
-const appBg = {
-  backgroundColor: "#eaf1ed",
-  backgroundImage: [
-    "radial-gradient(60% 55% at 8% 6%, rgba(143,226,196,.75) 0%, rgba(143,226,196,0) 70%)",
-    "radial-gradient(45% 45% at 92% 30%, rgba(190,218,244,.65) 0%, rgba(190,218,244,0) 70%)",
-    "radial-gradient(55% 50% at 88% 100%, rgba(255,201,174,.75) 0%, rgba(255,201,174,0) 70%)",
-    "radial-gradient(45% 45% at 30% 100%, rgba(207,236,222,.8) 0%, rgba(207,236,222,0) 70%)",
-  ].join(","),
-};
+const appBg = { backgroundColor: "var(--color-canvas)" };
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
@@ -92,7 +85,7 @@ function RailButton({
           layoutId="rail-active"
           transition={spring}
           aria-hidden
-          className="absolute inset-0 rounded-full border border-emerald-300/40 bg-gradient-to-b from-green-500 to-green-600 shadow-[0px_4px_32px_0_rgba(34,197,94,.55)]"
+          className="absolute inset-0 rounded-full border border-emerald-300/40 bg-f700 shadow-[0px_4px_32px_0_rgba(34,197,94,.55)]"
         />
       )}
       <button
@@ -225,15 +218,15 @@ export default function App({ onLogout }: { onLogout: () => void }) {
     employees: <Employees />,
     irrigation: <Irrigation />,
     ai: <Detection />,
-    rentals: <Soon title="Rentals" />,
-    reports: <Soon title="Reports & Analytics" />,
+    rentals: <SupplierRental />,
+    reports: <Soon title="Reports" />,
     settings: <Settings />,
   };
 
   return (
     <>
       {/* App shell is pinned to the viewport height, so the sidebar never changes size */}
-      <div ref={root} style={appBg} className="h-screen w-full overflow-hidden">
+      <div ref={root} style={appBg} className="h-dvh w-full overflow-hidden">
         <div className="flex h-full w-full">
           {/* Floating pill sidebar */}
           <aside className="relative z-20 h-full shrink-0 p-3">
@@ -241,7 +234,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
               initial={false}
               animate={{ width: expanded ? 232 : 64 }}
               transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex h-full flex-col rounded-[32px] bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
+              className="flex h-full flex-col rounded-xl bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
             >
               {/* Brand */}
               <div className="relative mb-5 h-10 w-10 shrink-0 [@media(max-height:700px)]:mb-3">
@@ -265,7 +258,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
               {/* Main navigation */}
               <nav
-                className="mt-3 flex shrink-0 grow flex-col gap-1.5 [@media(max-height:700px)]:gap-1.5"
+                className="mt-3 flex min-h-0 grow flex-col [@media(max-height:640px)]:overflow-y-auto gap-1.5 [@media(max-height:700px)]:gap-1.5"
                 aria-label="Main"
               >
                 {nav
@@ -296,8 +289,8 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
           {/* Right column: min-h-0 lets it shrink so only <main> scrolls */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex h-20 shrink-0 items-center gap-4 px-6 pt-1">
-              <label className="relative w-80">
+            <div className="flex h-20 shrink-0 items-center gap-3 px-6 pt-1">
+              <label className="relative min-w-0 max-w-80 flex-1">
                 <Search
                   size={16}
                   className="absolute top-1/2 left-4 -translate-y-1/2 text-mute"
@@ -306,7 +299,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
                   ref={search}
                   placeholder="Search anything…  (Ctrl + K)"
                   className={cx(
-                    "h-11 w-full rounded-2xl bg-[#e4ebe6] pr-4 pl-11 text-sm text-f900 outline-none transition-shadow placeholder:text-mute",
+                    "h-11 w-full rounded-xl bg-[#e4ebe6] pr-4 pl-11 text-sm text-f900 outline-none transition-shadow placeholder:text-mute",
                     insetSm,
                     "focus:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff,0_0_0_2px_rgba(30,154,86,.45)]",
                   )}
@@ -338,7 +331,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
             {/* Pages carry their own padding and surface, so keep this tight */}
             <main
               ref={main}
-              className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-4"
+              className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-6"
             >
               {/* every page root has its own solid card background: clear it so the gradient shows through */}
               <div

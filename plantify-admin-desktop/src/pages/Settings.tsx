@@ -6,11 +6,11 @@ import { useCan } from "../hooks/useCan";
 import { createStaff, listStaff, readSettings, updatePermissions, writeSettings } from "../types/settingsApi";
 
 const tabs = ["General", "Website", "Mobile App", "Irrigation", "AI & ML", "Notifications", "Users & Roles"];
-const mods = ["Smart Irrigation Module", "AI Plant Detection", "Sales Prediction", "Plant Rentals", "Online Delivery"];
+const mods = ["Irrigation Module", "AI Plant Detection", "Sales Prediction", "Plant Rentals", "Online Delivery"];
 
-const line = "border border-slate-200";
+const line = "border border-line";
 const field = cx("mt-1.5 h-10 w-full appearance-none rounded-lg bg-white px-3 text-sm font-normal text-f900 outline-none transition placeholder:text-mute focus:border-f600 focus:ring-3 focus:ring-f600/15", line);
-const labelCls = "block text-sm font-medium text-slate-600";
+const labelCls = "block text-sm font-medium text-mute";
 
 /* ---------- Settings data ---------- */
 type Value = string | boolean;
@@ -156,7 +156,7 @@ function Button({ children, onClick, className, type = "button", disabled, label
   return (
     <button type={type} onClick={onClick} disabled={disabled} aria-label={label} title={label}
       className={cx("inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50 disabled:cursor-not-allowed disabled:opacity-40",
-        primary ? "border-transparent bg-[#1e9a56] text-white hover:bg-[#178247]" : "border-slate-200 bg-white text-f800 hover:bg-slate-50", className)}>
+        primary ? "border-transparent bg-[#1e9a56] text-white hover:bg-[#178247]" : "border-line bg-white text-f800 hover:bg-canvas", className)}>
       {children}
     </button>
   );
@@ -165,7 +165,7 @@ function Button({ children, onClick, className, type = "button", disabled, label
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={cx("relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50 focus-visible:ring-offset-2", on ? "bg-[#1e9a56]" : "bg-slate-300")}>
+      className={cx("relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50 focus-visible:ring-offset-2", on ? "bg-[#1e9a56]" : "bg-canvas")}>
       <span className={cx("absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform", on && "translate-x-5")} />
     </button>
   );
@@ -173,7 +173,7 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 
 function ToggleRow({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4 last:border-0 last:pb-0">
+    <div className="flex items-center justify-between gap-4 border-b border-line pb-4 last:border-0 last:pb-0">
       <span>
         <span className="block text-sm font-medium text-f900">{label}</span>
         {hint && <span className="block text-xs text-mute">{hint}</span>}
@@ -431,7 +431,7 @@ function UsersTab() {
       {credentials && (
         <Dialog title="User created" onClose={closeCredentials}>
           <p className="mb-4 text-sm text-mute">Share these securely. The password will not be shown again.</p>
-          <div className="mb-6 space-y-1 rounded-lg bg-slate-100 p-4 text-sm break-all text-f900">
+          <div className="mb-6 space-y-1 rounded-lg bg-canvas p-4 text-sm break-all text-f900">
             <p>{credentials.email}</p>
             <p className="flex items-center gap-2 font-mono"><KeyRound size={14} /> {credentials.password}</p>
           </div>
@@ -489,7 +489,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="min-h-full rounded-2xl bg-slate-50 p-8">
+    <div className="min-h-full py-2">
       <PageHeader crumb="Settings" title="System Settings" sub="Configure your Plantify platform"
         action={<Button primary onClick={save} disabled={!dirty}>{!dirty && status?.ok ? <><Check size={16} /> Saved</> : "Save changes"}</Button>} />
 
@@ -498,7 +498,7 @@ export default function Settings() {
           {tabs.filter((t) => isAdmin || t !== "Users & Roles").map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
               className={cx("relative shrink-0 cursor-pointer rounded-lg px-4 py-2.5 text-left text-sm font-semibold whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
-                tab === t ? "text-white" : "text-slate-600 hover:bg-slate-100 hover:text-f900")}>
+                tab === t ? "text-white" : "text-mute hover:bg-canvas hover:text-f900")}>
               {tab === t && (
                 <motion.span layoutId="settings-tab" aria-hidden
                   transition={{ type: "spring", stiffness: 380, damping: 30 }}
@@ -521,7 +521,7 @@ export default function Settings() {
               {tab === "General" ? (
                 <>
                   <Panel title="General settings">
-                    <div className="flex items-center gap-4 border-b border-slate-100 pb-4">
+                    <div className="flex items-center gap-4 border-b border-line pb-4">
                       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#1e9a56] text-white"><Sprout size={24} /></span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-bold text-f900">{String(config.name) || "Plantify"}</p>

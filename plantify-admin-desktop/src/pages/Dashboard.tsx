@@ -46,7 +46,7 @@ const TONE: Record<OrderStatus, string> = {
 };
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, lift, className)}>{children}</section>;
+  return <section className={cx("rounded-xl bg-[#e4ebe6] p-6", raised, lift, className)}>{children}</section>;
 }
 
 function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
@@ -68,7 +68,7 @@ function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
 
 function OrderSkeleton() {
   return (
-    <li aria-hidden="true" className={cx("relative flex items-center gap-4 overflow-hidden rounded-2xl px-4 py-3", raisedXs)}>
+    <li aria-hidden="true" className={cx("relative flex items-center gap-4 overflow-hidden rounded-xl px-4 py-3", raisedXs)}>
       <span className="h-10 w-10 shrink-0 rounded-full bg-[#d3ddd6]" />
       <span className="flex-1 space-y-2">
         <span className="block h-3 w-1/3 rounded-full bg-[#d3ddd6]" />
@@ -281,7 +281,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
       : "No orders yet.";
   return (
     <MotionConfig reducedMotion="user">
-      <div className="rounded-[36px] bg-[#e4ebe6] p-7">
+      <div className="py-2">
         <motion.div variants={containerVariants} initial="hidden" animate="visible">
           {/* Header */}
           <motion.header variants={itemVariants} className="relative z-10 mb-7 flex items-end justify-between">
@@ -301,8 +301,8 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
           <StatsCards />
 
           {/* Sales Overview and Irrigation Zones */}
-          <motion.div variants={itemVariants} className="mt-7 mb-7 grid grid-cols-[1fr_340px] gap-7">
-            <Panel>
+          <motion.div variants={itemVariants} className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-6">
+            <Panel className="lg:col-span-4 lg:row-span-2">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-base font-bold text-f900">Sales Overview</h2>
 
@@ -318,12 +318,12 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                 </div>
               </div>
 
-              <div className={cx("rounded-2xl bg-[#e4ebe6] p-3", insetSm)}>
+              <div className={cx("rounded-xl bg-[#e4ebe6] p-3", insetSm)}>
                 <Chart />
               </div>
             </Panel>
 
-            <Panel>
+            <Panel className="lg:col-span-2">
               <div className="mb-5 flex items-center justify-between">
                 <h2 className="text-base font-bold text-f900">Irrigation Zones</h2>
                 {canOpen("irrigation") && (
@@ -368,17 +368,8 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                 </div>
               </div>
             </Panel>
-          </motion.div>
 
-          {/* Recent Orders and Promotional Card: reveals when scrolled into view */}
-          <motion.div
-            variants={itemVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            className="grid grid-cols-[1fr_340px] gap-7"
-          >
-            <Panel>
+            <Panel className="order-last lg:col-span-6">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-base font-bold text-f900">Recent Orders</h2>
                 {canOpen("orders") && (
@@ -410,7 +401,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                       aria-label={`Open order ${orderNo(o)}`}
                       whileHover={{ y: -1 }}
                       whileTap={{ scale: 0.99 }}
-                      className={cx("flex w-full cursor-pointer items-center gap-4 rounded-2xl bg-[#e4ebe6] px-4 py-3 text-left transition-colors hover:bg-[#e9efeb] focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedXs)}
+                      className={cx("flex w-full cursor-pointer items-center gap-4 rounded-xl bg-[#e4ebe6] px-4 py-3 text-left transition-colors hover:bg-[#e9efeb] focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedXs)}
                     >
                       <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e4ebe6] text-sm font-bold text-f800", insetSm)}>
                         {String(customer(o) ?? "?").charAt(0).toUpperCase()}
@@ -454,7 +445,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
             </Panel>
 
             {/* Promo: raised plate with a soft green wash */}
-            <Panel className="group flex flex-col justify-between overflow-hidden !bg-gradient-to-br !from-[#eaf5dc] !to-[#d6ecc0] text-f900">
+            <Panel className="group lg:col-span-2 flex flex-col justify-between overflow-hidden !bg-f100 text-f900">
               <div>
                 <p className="text-xl leading-tight font-bold">
                   Grow more.
@@ -471,7 +462,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
                   type="button"
                   onClick={() => go("plants")}
                   className={cx(
-                    "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-br from-[#2fb96d] to-[#1e9a56] px-5 text-sm font-semibold text-white transition-all",
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-f700 px-5 text-sm font-semibold text-white transition-all",
                     "shadow-[5px_5px_11px_#b3c4a4,-5px_-5px_11px_#f6fdea]",
                     "hover:brightness-105 active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
                   )}

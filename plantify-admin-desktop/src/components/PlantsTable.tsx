@@ -72,7 +72,7 @@ export default function PlantTable({
   const actions = { onView, onEdit, onDelete };
 
   return (
-    <section className={cx("overflow-hidden rounded-[28px] bg-[#e4ebe6]", raised)}>
+    <section className={cx("overflow-hidden rounded-xl bg-[#e4ebe6]", raised)}>
       {/* Mobile / small tablet: sort bar + cards */}
       <div className="md:hidden">
         <MobileSortBar sort={sort} onToggle={toggleSort} onClear={() => setSort(null)} />
@@ -202,7 +202,7 @@ export default function PlantTable({
       {/* Footer: sunken strip */}
       <div
         className={cx(
-          "mx-4 mb-4 rounded-2xl bg-[#e4ebe6] px-4 py-2.5 text-xs text-mute",
+          "mx-4 mb-4 rounded-xl bg-[#e4ebe6] px-4 py-2.5 text-xs text-mute",
           insetSm,
         )}
       >
@@ -281,7 +281,7 @@ function MobileSortBar({
         role="group"
         aria-label="Sort plants"
         className={cx(
-          "flex items-center gap-2 overflow-x-auto rounded-2xl bg-[#e4ebe6] p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "flex items-center gap-2 overflow-x-auto rounded-xl bg-[#e4ebe6] p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           insetSm,
         )}
       >
@@ -339,7 +339,7 @@ function PlantCardRow({
         transition: { duration: 0.3, delay: Math.min(i, 8) * 0.03 },
       }}
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
-      className={cx("rounded-3xl bg-[#e4ebe6] p-4", raisedSm)}
+      className={cx("rounded-xl bg-[#e4ebe6] p-4", raisedSm)}
     >
       <div className="flex items-start gap-3">
         <Thumb plant={p} size="lg" />
@@ -358,13 +358,13 @@ function PlantCardRow({
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className={cx("rounded-2xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
+        <div className={cx("rounded-xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
           <p className="text-[11px] text-mute">Price</p>
           <p className="num text-sm font-semibold text-f900">
             {p.isSellable ? rs(p.price ?? 0) : "Not for sale"}
           </p>
         </div>
-        <div className={cx("rounded-2xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
+        <div className={cx("rounded-xl bg-[#e4ebe6] px-3 py-2", insetSm)}>
           <p className="text-[11px] text-mute">Stock</p>
           <p className="num text-sm font-semibold text-f900">{p.stock !== undefined ? `${p.stock} pcs` : s.label}</p>
         </div>
@@ -435,11 +435,11 @@ function Thumb({ plant, size = "md" }: { plant: Plant; size?: "md" | "lg" }) {
     <div
       className={cx(
         dim,
-        "shrink-0 overflow-hidden rounded-2xl bg-[#e4ebe6] p-[3px]",
+        "shrink-0 overflow-hidden rounded-xl bg-[#e4ebe6] p-[3px]",
         insetSm,
       )}
     >
-      <div className="h-full w-full overflow-hidden rounded-[13px]">
+      <div className="h-full w-full overflow-hidden rounded-xl">
         {img && !failed ? (
           <img
             src={img}
@@ -504,7 +504,7 @@ function ActionBtn({
       type="button"
       onClick={onClick}
       className={cx(
-        "inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#e4ebe6] text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+        "inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#e4ebe6] text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
         raisedXs,
         pressed,
         danger ? "text-red-600 hover:text-red-500" : "text-f800 hover:text-f600",

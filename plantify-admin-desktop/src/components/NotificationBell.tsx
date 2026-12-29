@@ -135,12 +135,12 @@ export default function NotificationBell({ onNavigate }: { onNavigate: (page: st
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 520, damping: 36 }}
             style={{ transformOrigin: "top right" }}
-            className={cx("absolute top-full right-0 z-50 mt-3 w-80 rounded-3xl bg-[#e4ebe6] p-3", popup)}
+            className={cx("absolute top-full right-0 z-50 mt-3 w-80 rounded-xl bg-[#e4ebe6] p-3", popup)}
           >
             <h2 className="px-2 pt-1 pb-2 text-sm font-bold text-f900">Notifications</h2>
 
             {items.length === 0 ? (
-              <div className={cx("flex flex-col items-center gap-2 rounded-2xl px-4 py-8 text-center text-sm text-mute", insetSm)}>
+              <div className={cx("flex flex-col items-center gap-2 rounded-xl px-4 py-8 text-center text-sm text-mute", insetSm)}>
                 <CheckCircle2 size={22} className="text-f600" />
                 You're all caught up
               </div>
@@ -158,7 +158,7 @@ export default function NotificationBell({ onNavigate }: { onNavigate: (page: st
                         disabled={!clickable}
                         onClick={() => { setOpen(false); if (n.page) onNavigate(n.page); }}
                         className={cx(
-                          "flex w-full items-start gap-3 rounded-2xl bg-[#e4ebe6] p-3 text-left transition-all",
+                          "flex w-full items-start gap-3 rounded-xl bg-[#e4ebe6] p-3 text-left transition-all",
                           fresh ? raisedSm : insetSm,
                           clickable ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default",
                           "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",

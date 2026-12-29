@@ -14,7 +14,7 @@ import { formatBillDate, type BillDoc } from "./BillReceipt";
 const raisedSm = "shadow-[4px_4px_9px_#b8c4bc,-4px_-4px_9px_#ffffff]";
 const inset = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 const btn = cx("h-9 cursor-pointer rounded-full bg-[#e4ebe6] px-4 text-xs font-semibold text-f900 disabled:opacity-50", raisedSm);
-const green = "h-9 cursor-pointer rounded-full bg-gradient-to-b from-green-500 to-green-600 px-4 text-xs font-semibold text-white disabled:opacity-50";
+const green = "h-9 cursor-pointer rounded-full bg-f700 px-4 text-xs font-semibold text-white disabled:opacity-50";
 const field = cx("h-9 rounded-lg bg-[#e4ebe6] px-3 text-sm text-f900 outline-none focus:ring-2 focus:ring-f600/40", inset);
 const rs = (n: number) => `Rs ${Math.round(n || 0).toLocaleString()}`;
 const refId = (v: any): string | undefined => (typeof v === "string" ? v : v?._id);
@@ -29,7 +29,7 @@ const BADGE: Record<string, string> = {
   confirmed: "bg-emerald-100 text-emerald-800",
   cancelled: "bg-red-100 text-red-700",
 };
-const badge = (status: string) => cx("rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize", BADGE[status] ?? "bg-slate-200 text-slate-700");
+const badge = (status: string) => cx("rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize", BADGE[status] ?? "bg-canvas text-ink");
 
 function Filter({ title, options, value, onChange }: { title: string; options: string[][]; value: string; onChange: (v: string) => void }) {
   return (
@@ -104,7 +104,7 @@ export default function BillsModal({ onClose, onPrint }: { onClose: () => void; 
 
           <div className="overflow-y-auto overscroll-contain bg-white">
             <table className="w-full text-left text-sm text-f900">
-              <thead className="sticky top-0 bg-slate-100 text-[11px] tracking-wider text-mute uppercase">
+              <thead className="sticky top-0 bg-canvas text-[11px] tracking-wider text-mute uppercase">
                 <tr>
                   {["Number", "Customer", "Date", "Status"].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}
                   <th className="px-3 py-2.5 text-right font-semibold">Total</th>
@@ -113,7 +113,7 @@ export default function BillsModal({ onClose, onPrint }: { onClose: () => void; 
               <tbody>
                 {rows.map((b) => (
                   <tr key={b._id} tabIndex={0} aria-selected={id === b._id} onClick={() => setId(b._id)} onKeyDown={(e) => e.key === "Enter" && setId(b._id)}
-                    className={cx("cursor-pointer border-b border-slate-100 outline-none focus-visible:bg-emerald-50", id === b._id ? "bg-emerald-100/70" : "hover:bg-slate-50")}>
+                    className={cx("cursor-pointer border-b border-line outline-none focus-visible:bg-emerald-50", id === b._id ? "bg-emerald-100/70" : "hover:bg-canvas")}>
                     <td className="px-3 py-2.5 font-semibold whitespace-nowrap">{b.number}</td>
                     <td className="max-w-40 truncate px-3">{customerName(b)}</td>
                     <td className="px-3 whitespace-nowrap text-mute">{new Date(b.createdAt).toLocaleDateString()}</td>

@@ -33,8 +33,8 @@ function Btn({ children, onClick, primary, disabled }: { children: ReactNode; on
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 text-sm font-semibold transition-all active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
-        primary ? "bg-gradient-to-br from-[#2fb96d] to-[#1e9a56] text-white hover:brightness-105" : cx("bg-[#e4ebe6] text-f800 hover:text-f600", raisedSm),
+        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-all active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+        primary ? "bg-f700 text-white hover:brightness-105" : cx("bg-[#e4ebe6] text-f800 hover:text-f600", raisedSm),
         primary && raisedSm,
       )}
     >
@@ -154,7 +154,7 @@ function Dialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-title"
-        className="relative flex max-h-full w-[760px] max-w-full flex-col rounded-[32px] bg-[#e4ebe6] shadow-2xl shadow-black/25"
+        className="relative flex max-h-full w-[760px] max-w-full flex-col rounded-xl bg-[#e4ebe6] shadow-2xl shadow-black/25"
         variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1 } }}
         transition={{ duration: 0.5, ease: EASE }}
       >
@@ -175,7 +175,7 @@ function Dialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className={cx("flex w-full cursor-pointer flex-col items-center gap-3 rounded-[24px] bg-[#e4ebe6] px-6 py-12 text-f800 transition-colors hover:text-f600 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", insetSm)}
+                className={cx("flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl bg-[#e4ebe6] px-6 py-12 text-f800 transition-colors hover:text-f600 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", insetSm)}
               >
                 <FileSpreadsheet size={34} className="text-f600" />
                 <span className="text-sm font-semibold">Choose a CSV file</span>
@@ -200,7 +200,7 @@ function Dialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }
                 {bad.length > 0 && <>, <span className="font-semibold text-red-700">{bad.length} with errors (will be skipped)</span></>}
               </p>
               {parsed.ignored.length > 0 && <p className="mb-3 text-xs text-mute">Ignored columns: {parsed.ignored.join(", ")}</p>}
-              <div className={cx("max-h-[320px] overflow-auto rounded-2xl bg-[#e4ebe6]", insetSm)}>
+              <div className={cx("max-h-[320px] overflow-auto rounded-xl bg-[#e4ebe6]", insetSm)}>
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 bg-[#e4ebe6] text-mute">
                     <tr>{["Line", "Name", "Category", "Price", "Status"].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
@@ -240,7 +240,7 @@ function Dialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }
                 className={cx("mx-auto h-3 max-w-md overflow-hidden rounded-full bg-[#e4ebe6]", insetSm)}
               >
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#2fb96d] to-[#1e9a56] transition-[width] duration-300"
+                  className="h-full rounded-full bg-f700 transition-[width] duration-300"
                   style={{ width: `${(progress / Math.max(ok.length, 1)) * 100}%` }}
                 />
               </div>
@@ -256,7 +256,7 @@ function Dialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }
                 {created} plant{created === 1 ? "" : "s"} imported{failed.length > 0 && <>, <span className="text-red-700">{failed.length} failed</span></>}
               </p>
               {failed.length > 0 && (
-                <ul className={cx("max-h-[260px] space-y-2 overflow-auto rounded-2xl bg-[#e4ebe6] p-4 text-xs", insetSm)}>
+                <ul className={cx("max-h-[260px] space-y-2 overflow-auto rounded-xl bg-[#e4ebe6] p-4 text-xs", insetSm)}>
                   {failed.map((f) => (
                     <li key={f.line} className="text-red-700"><b>Line {f.line} · {f.name}:</b> {f.error}</li>
                   ))}

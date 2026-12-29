@@ -9,8 +9,8 @@ const raised = "shadow-[9px_9px_20px_#b8c4bc,-9px_-9px_20px_#ffffff]";
 const raisedSm = "shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff]";
 const inset = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 const focus = "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50";
-const button = cx("inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#e4ebe6] px-4 text-sm font-semibold capitalize text-f800 disabled:cursor-not-allowed disabled:opacity-40", raisedSm, focus);
-const input = cx("min-h-11 rounded-2xl bg-[#e4ebe6] px-4 text-sm text-f900", inset, focus);
+const button = cx("inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e4ebe6] px-4 text-sm font-semibold capitalize text-f800 disabled:cursor-not-allowed disabled:opacity-40", raisedSm, focus);
+const input = cx("min-h-11 rounded-xl bg-[#e4ebe6] px-4 text-sm text-f900", inset, focus);
 
 // Buttons per status, matching the backend lifecycle
 function actionsFor(o: any): OrderAction[] {
@@ -82,7 +82,7 @@ export default function OrderModal({ id, onClose }: { id: string; onClose: () =>
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4 backdrop-blur-sm" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Order details" className={cx("max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-[28px] bg-[#e4ebe6] p-6", raised)}>
+      <div role="dialog" aria-modal="true" aria-label="Order details" className={cx("max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl bg-[#e4ebe6] p-6", raised)}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-f900">{o ? `Order ${orderNo(o)}` : "Order"}</h2>
           <button autoFocus aria-label="Close" className={button} onClick={onClose}><X size={16} /></button>
@@ -91,7 +91,7 @@ export default function OrderModal({ id, onClose }: { id: string; onClose: () =>
         {(detail.error || act.error) && <p role="alert" className="text-sm whitespace-pre-line text-red-700">{(act.error ?? detail.error)!.message}</p>}
         {o && (
           <>
-            <div className={cx("space-y-1 rounded-2xl p-4 text-sm text-f900", inset)}>
+            <div className={cx("space-y-1 rounded-xl p-4 text-sm text-f900", inset)}>
               <p>{customer(o)}, {o.phone}</p>
               <p className="text-mute">{[o.address?.line, o.address?.city].filter(Boolean).join(", ")}</p>
               {o.items?.map((i: any, n: number) => <p key={n}>{i.quantity} × {i.name}, {rs(i.lineTotal)}</p>)}

@@ -19,7 +19,7 @@ const PAGE_SIZE = 8;
 const LEFT: string[] = [...LEFT_STATUSES];
 
 const font = "font-['Plus_Jakarta_Sans',sans-serif]";
-const focus = "outline-none focus-visible:ring-2 focus-visible:ring-green-700/50";
+const focus = "outline-none focus-visible:ring-2 focus-visible:ring-f700/50";
 
 // Neumorphism (raised / sunk) and iPhone-style glass
 const raised = "shadow-[5px_5px_12px_#c3cec6,-5px_-5px_12px_#ffffff]";
@@ -30,19 +30,19 @@ const frost = "border border-white/70 backdrop-blur-2xl backdrop-saturate-150";
 const glass = cx(frost, "bg-white/45", raised);
 const sheet = cx(frost, "bg-[#e8eee9]/80 shadow-2xl");
 
-const panel = cx("rounded-3xl", glass);
-const input = cx("h-11 rounded-2xl border border-white/60 bg-[#e8eee9] px-3 text-sm text-slate-800", sunk, focus);
-const button = cx("inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl font-semibold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40", focus);
+const panel = cx("rounded-xl", glass);
+const input = cx("h-11 rounded-xl border border-white/60 bg-[#e8eee9] px-3 text-sm text-ink", sunk, focus);
+const button = cx("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40", focus);
 const soft = cx(button, "border border-white/60 bg-[#e8eee9]", raised, press);
-const btn = cx(soft, "px-3 py-1.5 text-xs text-slate-700");
+const btn = cx(soft, "px-3 py-1.5 text-xs text-ink");
 const danger = cx(soft, "px-3 py-1.5 text-xs text-red-700");
 const primary = cx(button, "h-11 border border-white/30 bg-green-800 px-5 text-sm text-white hover:bg-green-900", raised);
-const iconBtn = cx(soft, "h-9 w-9 text-slate-700");
+const iconBtn = cx(soft, "h-9 w-9 text-ink");
 
 const green = "bg-green-100 text-green-800";
 const amber = "bg-amber-100 text-amber-800";
 const red = "bg-red-100 text-red-800";
-const slate = "bg-slate-100 text-slate-700";
+const slate = "bg-canvas text-ink";
 const pill: Record<string, string> = {
   active: green, paid: green, present: green, bonus: green,
   draft: amber, inactive: amber, "on leave": amber,
@@ -71,8 +71,8 @@ function Person({ name = "-", sub }: { name?: string; sub?: string }) {
     <span className="flex items-center gap-3 text-left">
       <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green-100 text-xs font-bold text-green-800", chip)}>{initials}</span>
       <span>
-        <span className="block text-sm font-semibold text-slate-900">{name}</span>
-        {sub && <span className="block text-xs text-slate-500">{sub}</span>}
+        <span className="block text-sm font-semibold text-ink">{name}</span>
+        {sub && <span className="block text-xs text-mute">{sub}</span>}
       </span>
     </span>
   );
@@ -90,7 +90,7 @@ function Overlay({ children, onClose }: { children: ReactNode; onClose: () => vo
     return () => window.removeEventListener("keydown", esc);
   }, []);
   return createPortal(
-    <div className={cx(font, "fixed inset-0 z-[100] grid place-items-center bg-slate-900/25 p-4 backdrop-blur-md")}>{children}</div>,
+    <div className={cx(font, "fixed inset-0 z-[100] grid place-items-center bg-ink/25 p-4 backdrop-blur-md")}>{children}</div>,
     document.body,
   );
 }
@@ -132,7 +132,7 @@ function FormModal({ title, fields, initial = {}, schema, save, onClose }: Dialo
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cx("flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl text-slate-800", sheet, wide ? "max-w-xl" : "max-w-md")}
+        className={cx("flex max-h-[90vh] w-full flex-col overflow-hidden rounded-xl text-ink", sheet, wide ? "max-w-xl" : "max-w-md")}
       >
         <h2 className="px-6 pt-5 text-base font-bold">{title}</h2>
         <div className={cx("grid gap-4 overflow-y-auto px-6", wide && "sm:grid-cols-2", fields.length > 0 && "py-5")}>
@@ -177,14 +177,14 @@ function Value({ k = "", v }: { k?: string; v: any }): ReactNode {
   if (v == null || v === "") return "-";
   if (Array.isArray(v))
     return v.length ? (
-      <div className="space-y-2">{v.map((x, i) => <div key={i} className={cx("rounded-2xl bg-white/55 p-3", chip)}><Value v={x} /></div>)}</div>
+      <div className="space-y-2">{v.map((x, i) => <div key={i} className={cx("rounded-xl bg-white/55 p-3", chip)}><Value v={x} /></div>)}</div>
     ) : "None";
   if (typeof v === "object")
     return (
       <dl className="space-y-1.5">
         {Object.entries(v).filter(([key]) => !["_id", "__v"].includes(key)).map(([key, val]) => (
           <div key={key} className={cx("gap-4", val && typeof val === "object" ? "space-y-1" : "flex justify-between")}>
-            <dt className="text-slate-500">{human(key)}</dt>
+            <dt className="text-mute">{human(key)}</dt>
             <dd className={cx("font-medium", !(val && typeof val === "object") && "text-right")}><Value k={key} v={val} /></dd>
           </div>
         ))}
@@ -199,10 +199,10 @@ function Table({ head, rows, foot }: { head: string[]; rows: ReactNode[][]; foot
   return (
     <div className={cx(panel, "overflow-hidden")}>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-slate-700">
+        <table className="w-full text-left text-sm text-ink">
           <thead className="bg-white/40">
             <tr>
-              {head.map((h) => <th key={h} className={cx("px-5 py-3.5 text-xs font-bold whitespace-nowrap text-slate-600", h === "Actions" && "text-right")}>{h}</th>)}
+              {head.map((h) => <th key={h} className={cx("px-5 py-3.5 text-xs font-bold whitespace-nowrap text-mute", h === "Actions" && "text-right")}>{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-300/40">
@@ -214,7 +214,7 @@ function Table({ head, rows, foot }: { head: string[]; rows: ReactNode[][]; foot
           </tbody>
         </table>
       </div>
-      {!rows.length && <p className="px-5 py-14 text-center text-sm text-slate-500">No records to show.</p>}
+      {!rows.length && <p className="px-5 py-14 text-center text-sm text-mute">No records to show.</p>}
       {foot}
     </div>
   );
@@ -336,9 +336,9 @@ export default function Employees() {
   const filter = (next: string) => { goTab("Employees"); setStatus(next); setPage(1); };
   const stats = [
     { label: "Total employees", value: people.length, Icon: Users, filterKey: "", tone: "bg-green-100/55", icon: "bg-green-800" },
-    { label: "Active today", value: activePeople.filter((p) => !onLeave.has(p._id)).length, Icon: Check, filterKey: "active", tone: "bg-emerald-100/55", icon: "bg-emerald-600" },
+    { label: "Active today", value: activePeople.filter((p) => !onLeave.has(p._id)).length, Icon: Check, filterKey: "active", tone: "bg-emerald-100/55", icon: "bg-f700" },
     { label: "On leave today", value: activePeople.filter((p) => onLeave.has(p._id)).length, Icon: Pause, filterKey: "on leave", tone: "bg-amber-100/55", icon: "bg-amber-600" },
-    { label: "Left (terminated or resigned)", value: people.length - staff.length, Icon: UserX, filterKey: "left", tone: "bg-slate-200/55", icon: "bg-slate-600" },
+    { label: "Left (terminated or resigned)", value: people.length - staff.length, Icon: UserX, filterKey: "left", tone: "bg-canvas/55", icon: "bg-mute" },
   ];
 
   const edit = (p: any) =>
@@ -369,7 +369,7 @@ export default function Employees() {
   );
 
   const pager = (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/60 px-5 py-3 text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/60 px-5 py-3 text-sm text-mute">
       <span>Showing {shown.length ? (current - 1) * PAGE_SIZE + 1 : 0}–{Math.min(current * PAGE_SIZE, shown.length)} of {shown.length} employees</span>
       <div className="flex items-center gap-3">
         <button className={iconBtn} aria-label="Previous page" disabled={current === 1} onClick={() => setPage(current - 1)}><ChevronLeft size={16} /></button>
@@ -381,13 +381,13 @@ export default function Employees() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={cx("mx-auto max-w-7xl space-y-5 rounded-[2rem] bg-[#e8eee9] bg-[radial-gradient(circle_at_10%_0%,#bbf7d0,transparent_40%),radial-gradient(circle_at_95%_25%,#bae6fd,transparent_35%),radial-gradient(circle_at_50%_90%,#fde68a,transparent_35%)] p-4 text-slate-800 sm:p-6", font)}>
+      <div className={cx("mx-auto max-w-7xl space-y-5 rounded-[2rem] bg-[#e8eee9] bg-[radial-gradient(circle_at_10%_0%,#bbf7d0,transparent_40%),radial-gradient(circle_at_95%_25%,#bae6fd,transparent_35%),radial-gradient(circle_at_50%_90%,#fde68a,transparent_35%)] p-4 text-ink sm:p-6", font)}>
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className={cx("grid h-16 w-16 place-items-center rounded-3xl bg-green-800 text-white", raised)}><Users size={30} /></span>
+            <span className={cx("grid h-16 w-16 place-items-center rounded-xl bg-green-800 text-white", raised)}><Users size={30} /></span>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Employee Management</h1>
-              <p className="mt-1 text-sm text-slate-500">Manage your team and keep track of employee records</p>
+              <h1 className="text-2xl font-bold tracking-tight text-ink">Employees</h1>
+              <p className="mt-1 text-sm text-mute">Manage your team and keep track of employee records</p>
             </div>
           </div>
           {tab === "Employees" && addButton("Add employee", () => open("Add employee", empFields, employeeBody, (b) => call("post", "/employees", b)))}
@@ -410,20 +410,20 @@ export default function Employees() {
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {stats.map(({ label, value, Icon, filterKey, tone, icon }) => (
-            <button key={label} onClick={() => filter(filterKey)} aria-pressed={status === filterKey} className={cx("flex cursor-pointer items-center gap-4 rounded-3xl p-4 text-left transition-transform hover:-translate-y-0.5 active:scale-95", frost, raised, tone, focus, filterKey && status === filterKey && "ring-2 ring-green-700")}>
+            <button key={label} onClick={() => filter(filterKey)} aria-pressed={status === filterKey} className={cx("flex cursor-pointer items-center gap-4 rounded-xl p-4 text-left transition-transform hover:-translate-y-0.5 active:scale-95", frost, raised, tone, focus, filterKey && status === filterKey && "ring-2 ring-f700")}>
               <span className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-full text-white", icon)}><Icon size={22} /></span>
               <span className="min-w-0">
-                <span className="block text-2xl font-bold text-slate-900 tabular-nums">{emps.isLoading ? "…" : value}</span>
-                <span className="block text-xs text-slate-600">{label}</span>
+                <span className="block text-2xl font-bold text-ink tabular-nums">{emps.isLoading ? "…" : value}</span>
+                <span className="block text-xs text-mute">{label}</span>
               </span>
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <motion.nav layoutScroll className={cx("flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-[#e8eee9] p-1.5", sunk)}>
+          <motion.nav layoutScroll className={cx("flex max-w-full gap-1 overflow-x-auto rounded-xl bg-[#e8eee9] p-1.5", sunk)}>
             {TABS.map((t) => (
-              <button key={t} onClick={() => goTab(t)} aria-pressed={t === tab} className={cx("relative shrink-0 cursor-pointer rounded-xl px-4 py-2 text-[13px] font-semibold transition-colors", focus, t === tab ? "text-white" : "text-slate-600")}>
+              <button key={t} onClick={() => goTab(t)} aria-pressed={t === tab} className={cx("relative shrink-0 cursor-pointer rounded-xl px-4 py-2 text-[13px] font-semibold transition-colors", focus, t === tab ? "text-white" : "text-mute")}>
                 {t === tab && (
                   <motion.span layoutId="tab-pill" transition={{ type: "spring", stiffness: 420, damping: 32 }}
                     className="absolute inset-0 rounded-xl border border-white/40 bg-green-800/85 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),0_4px_10px_rgba(22,101,52,0.35)] backdrop-blur-xl" />
@@ -432,9 +432,9 @@ export default function Employees() {
               </button>
             ))}
           </motion.nav>
-          <p className="flex items-center gap-2 text-sm text-slate-600">
+          <p className="flex items-center gap-2 text-sm text-mute">
             <Banknote size={16} className="text-green-800" />
-            Monthly salaries: <b className="text-slate-900">{rs(staff.reduce((s, p) => s + (p.salary ?? 0), 0))}</b>
+            Monthly salaries: <b className="text-ink">{rs(staff.reduce((s, p) => s + (p.salary ?? 0), 0))}</b>
           </p>
         </div>
 
@@ -445,7 +445,7 @@ export default function Employees() {
           {tab === "Employees" && (
             <div className="flex flex-wrap items-center gap-3">
               <label className="relative min-w-60 flex-1">
-                <Search size={16} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400" />
+                <Search size={16} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-mute" />
                 <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search name, CNIC, phone or department (Ctrl + K)" aria-label="Search employees" className={cx(input, "w-full pl-10")} />
               </label>
               <select aria-label="Department" value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }} className={input}>
@@ -457,9 +457,9 @@ export default function Employees() {
                 {["active", "on leave", "inactive", "terminated", "resigned", "left"].map((s) => <option key={s} value={s}>{human(s)}</option>)}
               </select>
               {filtered && <button className={cx(btn, "h-11")} onClick={() => { setQ(""); setDept(""); setStatus(""); setPage(1); }}><X size={14} />Clear</button>}
-              <div className={cx("flex rounded-2xl bg-[#e8eee9] p-1", sunk)}>
+              <div className={cx("flex rounded-xl bg-[#e8eee9] p-1", sunk)}>
                 {([["grid", LayoutGrid], ["list", List]] as const).map(([v, Icon]) => (
-                  <button key={v} onClick={() => setLayout(v)} aria-pressed={layout === v} className={cx(button, "px-3 py-1.5 text-xs capitalize", layout === v ? "bg-green-800 text-white" : "text-slate-600")}>
+                  <button key={v} onClick={() => setLayout(v)} aria-pressed={layout === v} className={cx(button, "px-3 py-1.5 text-xs capitalize", layout === v ? "bg-green-800 text-white" : "text-mute")}>
                     <Icon size={15} />{v}
                   </button>
                 ))}
@@ -478,7 +478,7 @@ export default function Employees() {
           {(tab === "Bonus & deductions" || tab === "Payroll") && (
             <input type="month" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} className={input} />
           )}
-          {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error.message}</p>}
+          {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error.message}</p>}
 
           {tab === "Employees" && layout === "list" && (
             <Table head={["Employee", "Designation", "Department", "Joining date", "Status", "Salary", "Actions"]} foot={pager} rows={visible.map((p) => [
@@ -491,7 +491,7 @@ export default function Employees() {
             <div className={cx(panel, "overflow-hidden")}>
               <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
                 {visible.map((p) => (
-                  <article key={p._id} className={cx("space-y-3 rounded-2xl p-4", glass)}>
+                  <article key={p._id} className={cx("space-y-3 rounded-xl p-4", glass)}>
                     <Person name={p.name} sub={p.designation} />
                     <div className="flex flex-wrap gap-2">{deptTag(p.department)}<Badge value={statusOf(p)} /></div>
                     <p className="text-sm font-bold">{rs(p.salary)}</p>
@@ -499,7 +499,7 @@ export default function Employees() {
                   </article>
                 ))}
               </div>
-              {!visible.length && <p className="px-5 py-14 text-center text-sm text-slate-500">No records to show.</p>}
+              {!visible.length && <p className="px-5 py-14 text-center text-sm text-mute">No records to show.</p>}
               {pager}
             </div>
           )}
@@ -556,7 +556,7 @@ export default function Employees() {
 
         {menu && (
           <MenuLayer onClose={() => setMenu(null)}>
-            <div style={{ top: menu.top, right: menu.right }} className={cx("fixed w-48 rounded-2xl p-1 text-sm", sheet)}>
+            <div style={{ top: menu.top, right: menu.right }} className={cx("fixed w-48 rounded-xl p-1 text-sm", sheet)}>
               <button autoFocus className="block w-full rounded-xl px-3 py-2 text-left hover:bg-white/70" onClick={() => { view.mutate({ title: `Statement: ${menu.p.name}`, url: `/employees/${menu.p._id}/statement` }); setMenu(null); }}>Statement</button>
               {!LEFT.includes(menu.p.status) && (
                 <button className="block w-full rounded-xl px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={() => {
@@ -575,7 +575,7 @@ export default function Employees() {
 
         {report && (
           <Overlay onClose={() => setReport(null)}>
-            <div role="dialog" aria-modal="true" aria-label={report.title} className={cx("flex max-h-[85vh] w-full max-w-lg flex-col rounded-3xl text-sm text-slate-800", sheet)}>
+            <div role="dialog" aria-modal="true" aria-label={report.title} className={cx("flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl text-sm text-ink", sheet)}>
               <div className="flex items-center justify-between border-b border-white/60 px-6 py-4">
                 <h2 className="text-base font-bold">{report.title}</h2>
                 <button autoFocus className={iconBtn} aria-label="Close" onClick={() => setReport(null)}><X size={16} /></button>

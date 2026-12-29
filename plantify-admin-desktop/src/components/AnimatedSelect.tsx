@@ -73,7 +73,7 @@ export default function AnimatedSelect({
         aria-expanded={open}
         aria-haspopup="listbox"
         className={cx(
-          "flex h-11 w-full cursor-pointer items-center justify-between rounded-2xl bg-[#e4ebe6] px-4 text-sm font-semibold text-f900 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+          "flex h-11 w-full cursor-pointer items-center justify-between rounded-xl bg-[#e4ebe6] px-4 text-sm font-semibold text-f900 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
           open ? insetSm : raisedSm,
         )}
       >
@@ -100,7 +100,7 @@ export default function AnimatedSelect({
               ease: [0.22, 1, 0.36, 1],
             }}
             className={cx(
-              "absolute top-[52px] left-0 z-50 w-full origin-top space-y-1 rounded-2xl bg-[#e4ebe6] p-2",
+              "absolute top-[52px] left-0 z-50 w-full origin-top space-y-1 rounded-xl bg-[#e4ebe6] p-2",
               raised,
             )}
           >

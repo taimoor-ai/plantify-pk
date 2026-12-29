@@ -29,7 +29,7 @@ const inset = "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]"
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
+  return <section className={cx("rounded-xl bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
 }
 
 function NeuButton({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
@@ -38,7 +38,7 @@ function NeuButton({ children, onClick, className }: { children: ReactNode; onCl
       type="button"
       onClick={onClick}
       className={cx(
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
+        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
         raisedSm,
         "hover:text-f600 active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
@@ -74,10 +74,10 @@ export default function Orders() {
   const hasNext = count != null ? page * LIMIT < count : rows.length === LIMIT;
 
   return (
-    <div className="rounded-[36px] bg-[#e4ebe6] p-7">
+    <div className="py-2">
       <PageHeader
         crumb="Orders / All Orders"
-        title="Orders & Sales"
+        title="Orders"
         sub="Manage orders, quotations and sales"
         action={
           <AnimatedSelect
@@ -93,7 +93,7 @@ export default function Orders() {
       <div className="mt-7 grid grid-cols-[1fr_290px] items-start gap-7">
         <Panel className="!p-5">
           {/* Tabs: sunken track, raised sliding pill */}
-          <div role="tablist" className={cx("mb-5 flex gap-1 overflow-x-auto rounded-[22px] bg-[#e4ebe6] p-1.5", inset)}>
+          <div role="tablist" className={cx("mb-5 flex gap-1 overflow-x-auto rounded-xl bg-[#e4ebe6] p-1.5", inset)}>
             {tabs.map((t) => (
               <button
                 key={t}
@@ -101,7 +101,7 @@ export default function Orders() {
                 aria-selected={tab === t}
                 onClick={() => { setTab(t); setPage(1); }}
                 className={cx(
-                  "relative shrink-0 cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
+                  "relative shrink-0 cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50",
                   tab === t ? "text-f700" : "text-mute hover:text-f800",
                 )}
               >
@@ -110,7 +110,7 @@ export default function Orders() {
                     layoutId="neu-orders-tab"
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                     aria-hidden
-                    className={cx("absolute inset-0 rounded-2xl bg-[#e4ebe6]", raisedSm)}
+                    className={cx("absolute inset-0 rounded-xl bg-[#e4ebe6]", raisedSm)}
                   />
                 )}
                 <span className="relative">{tabLabel(t)}</span>
@@ -155,7 +155,7 @@ export default function Orders() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-5 py-12 text-center text-mute">
-                    <span className={cx("inline-block rounded-2xl bg-[#e4ebe6] px-6 py-4", insetSm)}>
+                    <span className={cx("inline-block rounded-xl bg-[#e4ebe6] px-6 py-4", insetSm)}>
                       {query.isLoading ? "Loading orders…" : query.error ? query.error.message : `No ${tab === "all" ? "" : tab} orders right now.`}
                     </span>
                   </td>
@@ -191,13 +191,13 @@ export default function Orders() {
           </Panel>
 
           {/* Smart Billing: sunken card with a raised QR badge */}
-          <div className={cx("rounded-[28px] bg-[#e4ebe6] p-6", inset)}>
+          <div className={cx("rounded-xl bg-[#e4ebe6] p-6", inset)}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-bold text-f900">Smart Billing</p>
                 <p className="mt-1 text-sm text-mute">Generate QR bills &amp; plant care tips.</p>
               </div>
-              <span className={cx("relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#e4ebe6] text-f800", raisedSm)}>
+              <span className={cx("relative grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[#e4ebe6] text-f800", raisedSm)}>
                 <QrCode size={28} />
                 <Sprout size={15} className="absolute -top-1.5 -right-1.5 text-f600" />
               </span>

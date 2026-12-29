@@ -4,7 +4,7 @@ export const cx = (...a: (string | false | undefined | null)[]) => a.filter(Bool
 export const rs = (n: number) => "Rs. " + n.toLocaleString("en-PK");
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx("rounded-2xl border border-line bg-white shadow-card", className)}>{children}</section>;
+  return <section className={cx("rounded-xl border border-line bg-white shadow-card", className)}>{children}</section>;
 }
 
 export function PageHeader(p: { crumb: string; title: string; sub: string; action?: ReactNode }) {

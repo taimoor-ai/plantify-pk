@@ -12,7 +12,7 @@ const inset = "shadow-[inset_6px_6px_12px_#b8c4bc,inset_-6px_-6px_12px_#ffffff]"
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
+  return <section className={cx("rounded-xl bg-[#e4ebe6] p-6", raised, className)}>{children}</section>;
 }
 
 function NeuToggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
@@ -32,7 +32,7 @@ function NeuToggle({ label, on, onChange }: { label: string; on: boolean; onChan
         className={cx(
           "absolute top-1 left-1 h-6 w-6 rounded-full transition-all duration-300 ease-out",
           on
-            ? "translate-x-[26px] bg-gradient-to-br from-[#2fb96d] to-[#1e9a56] shadow-[3px_3px_7px_#b8c4bc,0_0_12px_rgba(30,154,86,.55)]"
+            ? "translate-x-[26px] bg-f700 shadow-[3px_3px_7px_#b8c4bc,0_0_12px_rgba(30,154,86,.55)]"
             : "translate-x-0 bg-[#e4ebe6] shadow-[3px_3px_6px_#b8c4bc,-3px_-3px_6px_#ffffff]",
         )}
       />
@@ -46,7 +46,7 @@ function NeuButton({ children, onClick, tone = "green" }: { children: ReactNode;
       type="button"
       onClick={onClick}
       className={cx(
-        "inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#e4ebe6] px-4 text-sm font-semibold transition-all duration-150",
+        "inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e4ebe6] px-4 text-sm font-semibold transition-all duration-150",
         raisedSm,
         tone === "red" ? "text-red-600 hover:text-red-500" : "text-f700 hover:text-f600",
         "active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]",
@@ -108,13 +108,13 @@ export default function Irrigation() {
   ];
 
   return (
-    <div className="rounded-[36px] bg-[#e4ebe6] p-7">
+    <div className="py-2">
       <PageHeader
-        crumb="Smart Irrigation / Dashboard"
+        crumb="Irrigation / Dashboard"
         title="Irrigation Dashboard"
         sub="Monitor and control your smart watering system"
         action={
-          <div className={cx("flex items-center gap-4 rounded-2xl bg-[#e4ebe6] py-2 pr-3 pl-5 text-sm font-semibold text-f900", raisedSm)}>
+          <div className={cx("flex items-center gap-4 rounded-xl bg-[#e4ebe6] py-2 pr-3 pl-5 text-sm font-semibold text-f900", raisedSm)}>
             Auto Mode
             <NeuToggle on={live?.auto ?? false} onChange={setAuto} label="Auto mode" />
           </div>
@@ -142,10 +142,10 @@ export default function Irrigation() {
           {zones.length === 0 && <p className="text-sm text-mute">Waiting for device</p>}
           <div className="grid grid-cols-3 gap-4">
             {zones.map((z) => (
-              <div key={z.id} className={cx("rounded-3xl bg-[#e4ebe6] p-3.5 text-center", raisedSm)}>
+              <div key={z.id} className={cx("rounded-xl bg-[#e4ebe6] p-3.5 text-center", raisedSm)}>
                 <p className="font-semibold text-f900">{z.name}</p>
                 <p className="text-xs text-mute">{z.area}</p>
-                <PlantArt kind={z.kind} className={cx("mx-auto my-3 h-20 w-full rounded-2xl bg-[#e4ebe6]", insetSm)} />
+                <PlantArt kind={z.kind} className={cx("mx-auto my-3 h-20 w-full rounded-xl bg-[#e4ebe6]", insetSm)} />
                 <p className="mb-3 flex items-center justify-center gap-2 text-xs font-medium text-f900">
                   <Led state={z.state} />
                   {z.state}
@@ -169,7 +169,7 @@ export default function Irrigation() {
 
         <div className="space-y-7">
           <Panel className="!p-4">
-            <div className="relative grid h-44 place-items-center overflow-hidden rounded-2xl bg-f950 text-white shadow-[inset_4px_4px_10px_rgba(0,0,0,.55),inset_-2px_-2px_6px_rgba(255,255,255,.06)]">
+            <div className="relative grid h-44 place-items-center overflow-hidden rounded-xl bg-f950 text-white shadow-[inset_4px_4px_10px_rgba(0,0,0,.55),inset_-2px_-2px_6px_rgba(255,255,255,.06)]">
               <div className="text-center text-white/75">
                 <Camera size={28} className="mx-auto mb-1.5" />
                 <p className="text-sm">No camera stream connected</p>
@@ -182,7 +182,7 @@ export default function Irrigation() {
             {log.length === 0 && <p className="text-sm text-mute">No activity yet</p>}
             <ul className="space-y-3">
               {log.map((l, i) => (
-                <li key={i} className={cx("flex items-center gap-3 rounded-2xl bg-[#e4ebe6] px-4 py-3 text-sm text-f900", raisedXs)}>
+                <li key={i} className={cx("flex items-center gap-3 rounded-xl bg-[#e4ebe6] px-4 py-3 text-sm text-f900", raisedXs)}>
                   <Droplets size={16} className="shrink-0 text-sky-600" />
                   {l.t}
                   <span className="ml-auto shrink-0 text-xs text-mute">{l.a}</span>

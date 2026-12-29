@@ -34,7 +34,7 @@ const statusStyle: Record<Status, { badge: string; text: string; dot: string }> 
   in: {
     badge: "bg-f900 text-white",
     text: "text-green-800",
-    dot: "bg-green-600 shadow-[0_0_8px_2px_rgba(30,154,86,.5)]",
+    dot: "bg-f700 shadow-[0_0_8px_2px_rgba(30,154,86,.5)]",
   },
   low: {
     badge: "bg-amber-600 text-white",
@@ -93,15 +93,15 @@ export default function PlantCard({
       }}
       whileHover={{ y: -6 }}
       className={cx(
-        "group relative flex flex-col rounded-[28px] bg-[#e4ebe6] outline-none transition-shadow duration-300",
+        "group relative flex flex-col rounded-xl bg-[#e4ebe6] outline-none transition-shadow duration-300",
         raised,
         raisedHover,
         "focus-visible:ring-4 focus-visible:ring-f600/30",
       )}
     >
       {/* Image: sunken frame */}
-      <div className={cx("relative m-3 mb-0 rounded-3xl bg-[#e4ebe6] p-[5px]", insetSm)}>
-        <div className="relative overflow-hidden rounded-[19px] bg-f50">
+      <div className={cx("relative m-3 mb-0 rounded-xl bg-[#e4ebe6] p-[5px]", insetSm)}>
+        <div className="relative overflow-hidden rounded-xl bg-f50">
           {showImg ? (
             <img
               src={img}
@@ -109,10 +109,10 @@ export default function PlantCard({
               alt={plant.name}
               loading="lazy"
               onError={() => setImgFailed(true)}
-              className="aspect-[4/3.4] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07] group-focus-within:scale-[1.07]"
+              className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07] group-focus-within:scale-[1.07]"
             />
           ) : (
-            <div className="grid aspect-[4/3.4] w-full place-items-center px-6 pt-4 transition-transform duration-700 ease-out group-hover:scale-105">
+            <div className="grid aspect-[4/3] w-full place-items-center px-6 pt-4 transition-transform duration-700 ease-out group-hover:scale-105">
               <PlantArt kind="round" hue={0} className="h-full max-h-40" />
             </div>
           )}
@@ -230,7 +230,7 @@ export default function PlantCard({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
             className={cx(
-              "h-10 flex-1 cursor-pointer rounded-2xl bg-gradient-to-br from-[#2fb96d] to-[#1e9a56] text-sm font-semibold text-white transition-all",
+              "h-10 flex-1 cursor-pointer rounded-xl bg-f700 text-sm font-semibold text-white transition-all",
               raisedSm,
               "hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#e4ebe6]",
             )}

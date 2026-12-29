@@ -64,7 +64,7 @@ const insetSm =
   "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 const field = cx(
-  "mt-2 h-11 w-full appearance-none rounded-2xl bg-[#e4ebe6] px-4 text-sm font-medium text-f900 outline-none transition-shadow placeholder:text-mute",
+  "mt-2 h-11 w-full appearance-none rounded-xl bg-[#e4ebe6] px-4 text-sm font-medium text-f900 outline-none transition-shadow placeholder:text-mute",
   insetSm,
   "focus:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff,0_0_0_2px_rgba(30,154,86,.45)]",
 );
@@ -78,7 +78,7 @@ function Panel({
 }) {
   return (
     <section
-      className={cx("rounded-[28px] bg-[#e4ebe6] p-6", raised, className)}
+      className={cx("rounded-xl bg-[#e4ebe6] p-6", raised, className)}
     >
       {children}
     </section>
@@ -104,7 +104,7 @@ function NeuButton({
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
+        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f800 transition-all duration-150",
         raisedSm,
         "hover:text-f600 active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]",
         "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
@@ -221,10 +221,10 @@ export default function Plants() {
   const seg = (v: number) => (total > 0 ? (v / total) * C : 0);
 
   return (
-    <div className="rounded-[36px] bg-[#e4ebe6] p-7">
+    <div className="py-2">
       <PageHeader
         crumb="Inventory / Plants"
-        title="Plants & Inventory"
+        title="Inventory"
         sub="Manage your plant catalog and stock"
         action={
           canEdit ? (
@@ -267,7 +267,7 @@ export default function Plants() {
               role="group"
               aria-label="Change view"
               className={cx(
-                "relative flex h-11 shrink-0 items-center gap-1 rounded-2xl bg-[#e4ebe6] p-1.5",
+                "relative flex h-11 shrink-0 items-center gap-1 rounded-xl bg-[#e4ebe6] p-1.5",
                 insetSm,
               )}
             >
@@ -309,7 +309,7 @@ export default function Plants() {
           {isPending ? (
             <div
               className={cx(
-                "rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center text-mute",
+                "rounded-xl bg-[#e4ebe6] px-6 py-14 text-center text-mute",
                 inset,
               )}
               role="status"
@@ -319,7 +319,7 @@ export default function Plants() {
           ) : isError ? (
             <div
               className={cx(
-                "rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center",
+                "rounded-xl bg-[#e4ebe6] px-6 py-14 text-center",
                 inset,
               )}
               role="alert"
@@ -334,7 +334,7 @@ export default function Plants() {
           ) : shown.length === 0 ? (
             <div
               className={cx(
-                "rounded-[28px] bg-[#e4ebe6] px-6 py-14 text-center text-mute",
+                "rounded-xl bg-[#e4ebe6] px-6 py-14 text-center text-mute",
                 inset,
               )}
             >

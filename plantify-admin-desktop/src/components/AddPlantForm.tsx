@@ -16,7 +16,7 @@ const EASE = [0.65, 0, 0.35, 1] as const;
 const insetSm = "shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff]";
 
 const input = cx(
-  "mt-2 h-11 w-full appearance-none rounded-2xl bg-[#e4ebe6] px-4 text-sm font-medium normal-case tracking-normal text-f900 outline-none transition-shadow placeholder:text-mute/70",
+  "mt-2 h-11 w-full appearance-none rounded-xl bg-[#e4ebe6] px-4 text-sm font-medium normal-case tracking-normal text-f900 outline-none transition-shadow placeholder:text-mute/70",
   insetSm,
   "focus:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff,0_0_0_2px_rgba(30,154,86,.45)]",
   "aria-[invalid=true]:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff,0_0_0_2px_rgba(220,38,38,.5)]",
@@ -186,7 +186,7 @@ function Chips({ value, onChange, placeholder }: { value: string[]; onChange: (v
     } else if (e.key === "Backspace" && !draft && value.length) onChange(value.slice(0, -1));
   };
   return (
-    <div className={cx("flex min-h-11 flex-wrap items-center gap-1.5 rounded-2xl bg-[#e4ebe6] p-2", insetSm)}>
+    <div className={cx("flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl bg-[#e4ebe6] p-2", insetSm)}>
       {value.map((v) => (
         <span key={v} className={cx("inline-flex max-w-full items-center gap-1 rounded-full bg-[#e4ebe6] py-1 pr-1.5 pl-3 text-xs font-semibold normal-case text-f800", raisedXs)}>
           <span className="truncate">{v}</span>
@@ -233,7 +233,7 @@ function PillToggles({ options, value, onChange }: { options: string[]; value: s
 
 function RepeatRow({ index, onRemove, children }: { index: number; onRemove: () => void; children: ReactNode }) {
   return (
-    <div className={cx("mb-4 rounded-2xl bg-[#e4ebe6] p-4", raisedSm)}>
+    <div className={cx("mb-4 rounded-xl bg-[#e4ebe6] p-4", raisedSm)}>
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[11px] font-bold tracking-wide text-mute uppercase">#{index + 1}</span>
         <button type="button" aria-label={`Remove item ${index + 1}`} onClick={onRemove} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-mute transition-colors hover:bg-red-100 hover:text-red-700">
@@ -251,7 +251,7 @@ function AddButton({ children, onClick, disabled, icon }: { children: ReactNode;
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={cx("inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-2xl bg-[#e4ebe6] px-4 text-sm font-semibold text-f800 transition-all hover:text-f600 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedSm)}
+      className={cx("inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-[#e4ebe6] px-4 text-sm font-semibold text-f800 transition-all hover:text-f600 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedSm)}
     >
       {icon ?? <Plus size={15} className="text-f600" />}
       {children}
@@ -522,10 +522,10 @@ function FormDrawer({ onClose, onSubmit }: { onClose: () => void; onSubmit: (p: 
             {serverErr || (errCount ? `Fix ${errCount} field${errCount > 1 ? "s" : ""} to save.` : "Ready when you are.")}
           </p>
           <div className="flex gap-3">
-            <button type="button" onClick={onClose} disabled={busy} className={cx("min-h-11 cursor-pointer rounded-2xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f900 transition-all active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff] disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedSm)}>
+            <button type="button" onClick={onClose} disabled={busy} className={cx("min-h-11 cursor-pointer rounded-xl bg-[#e4ebe6] px-5 text-sm font-semibold text-f900 transition-all active:scale-[.98] active:shadow-[inset_4px_4px_8px_#b8c4bc,inset_-4px_-4px_8px_#ffffff] disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50", raisedSm)}>
               Cancel
             </button>
-            <button type="submit" form="add-plant-form" disabled={busy} className="min-h-11 cursor-pointer rounded-2xl bg-gradient-to-br from-[#2fb96d] to-[#1e9a56] px-6 text-sm font-semibold text-white shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff] transition-all hover:brightness-105 active:scale-[.98] disabled:cursor-wait disabled:opacity-70 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50">
+            <button type="submit" form="add-plant-form" disabled={busy} className="min-h-11 cursor-pointer rounded-xl bg-f700 px-6 text-sm font-semibold text-white shadow-[5px_5px_11px_#b8c4bc,-5px_-5px_11px_#ffffff] transition-all hover:brightness-105 active:scale-[.98] disabled:cursor-wait disabled:opacity-70 focus:outline-none focus-visible:ring-2 focus-visible:ring-f600/50">
               {busy ? "Saving…" : "Save plant"}
             </button>
           </div>
