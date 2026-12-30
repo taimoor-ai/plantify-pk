@@ -16,8 +16,12 @@ export function computeTotals(items, discount, deliveryCharge = 0) {
     discountAmount = round2(Math.min(discountAmount, subtotal)); // discount subtotal se zyada nahi ho sakta
   }
 
-  const total = round2(subtotal - discountAmount + deliveryCharge);
-  return { subtotal, discountAmount, total };
+  // Tax discount ke baad wali raqam par
+  const lineTax = items.reduce((sum, i) => sum + (i.lineTotal * (i.taxRate || 0)) / 100, 0);
+  const taxAmount = subtotal > 0 ? round2((lineTax * (subtotal - discountAmount)) / subtotal) : 0;
+
+  const total = round2(subtotal - discountAmount + taxAmount + deliveryCharge);
+  return { subtotal, discountAmount, taxAmount, total };
 }
 
 // Client ki items list ko bill lines mein badalta hai.
@@ -60,6 +64,7 @@ export async function buildItems(input) {
         quantity: item.quantity,
         lineTotal: round2(unitPrice * item.quantity),
         affectsStock: item.affectsStock ?? true,
+        taxRate: item.taxRate ?? 0,
       };
     }
 
@@ -70,6 +75,7 @@ export async function buildItems(input) {
       quantity: item.quantity,
       lineTotal: round2(item.unitPrice * item.quantity),
       affectsStock: false,
+      taxRate: item.taxRate ?? 0,
     };
   });
 }

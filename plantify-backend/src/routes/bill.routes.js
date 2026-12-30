@@ -37,6 +37,7 @@ const item = z
     name: z.string().trim().min(1).max(150).optional(),
     unitPrice: z.number().min(0).max(10_000_000).optional(),
     quantity: z.number().int().min(1).max(100_000),
+    taxRate: z.number().min(0).max(100).optional(),
   })
   .refine((i) => i.plant || (i.name && i.unitPrice !== undefined), {
     message: 'An item without a plant id needs name and unitPrice',

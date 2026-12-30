@@ -164,6 +164,7 @@ export async function convertQuotation(id, user) {
       unitPrice: i.unitPrice,
       quantity: i.quantity,
       lineTotal: i.lineTotal,
+      taxRate: i.taxRate,
     }));
     const discount = quotation.discount.toObject();
     const totals = computeTotals(lines, discount, quotation.deliveryCharge);

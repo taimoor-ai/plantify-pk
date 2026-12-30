@@ -20,6 +20,8 @@ const schema = z.object({
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
   // The single QR printed on a bill encodes <PUBLIC_BILL_URL><shareCode> and opens every plant of that bill
   PUBLIC_BILL_URL: z.string().url().default('http://localhost:5173/b/'),
+  // Client ko bheji jane wali quotation ka link: <PUBLIC_QUOTATION_URL><shareCode>
+  PUBLIC_QUOTATION_URL: z.string().url().default('http://localhost:5173/q/'),
   // Online orders: flat delivery charge, free above this subtotal (0 disables free delivery)
   DELIVERY_CHARGE: z.coerce.number().min(0).default(250),
   FREE_DELIVERY_ABOVE: z.coerce.number().min(0).default(5000),
