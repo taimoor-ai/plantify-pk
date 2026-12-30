@@ -16,6 +16,7 @@ import {
   Download,
   FileText,
   Leaf,
+  MessageCircle,
   Minus,
   PackagePlus,
   Pencil,
@@ -40,20 +41,28 @@ import {
   billToDoc,
   cancelBill,
   confirmSale,
-  convertBillToSale,
   saveBill,
   type BillInput,
   type PayMethod,
   type ResumePoint,
 } from "../hooks/useBills";
+import { cancelQuotation, confirmQuotation, convertQuotationToSale, saveQuotation } from "../hooks/useQuotations";
 import {
   BILL_PRINT_CSS,
   BillBack,
   BillFront,
   downloadBillPdf,
   formatBillDate,
-  type BillDoc,
+  STORE,
 } from "../components/BillReceipt";
+import {
+  QUOTE_PRINT_CSS,
+  QuotationPages,
+  type Party,
+  type QuoteDoc,
+  downloadQuotationPdf,
+  shareQuotationOnWhatsApp,
+} from "../components/QuotationSheet";
 
 /** A cart line. `price` overrides the inventory price for this bill; a line with `name` is a custom (non-inventory) item. */
 type Line = { id: string; qty: number; price?: number; name?: string };
@@ -166,7 +175,7 @@ const rowVariants = {
     opacity: 1,
     x: 0,
     transition: {
-      type: "spring",
+      type: "spring" as const,
       stiffness: 320,
       damping: 26,
       delay: Math.min(i, 14) * 0.035,
@@ -467,7 +476,7 @@ function CustomItemForm({
   onClose,
 }: {
   onAdd: (i: { name: string; price: number; qty: number }) => void;
-  onClose: () => void;
+  onClose?: () => void; // no close button when the form is the only way to add items
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -509,20 +518,21 @@ function CustomItemForm({
       <div className={cx("rounded-xl p-4", surface, raisedSm)}>
         <div className="mb-1 flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-semibold text-f900">
-            <PackagePlus size={16} /> Custom item
+            <PackagePlus size={16} /> {onClose ? "Custom item" : "Add an item"}
           </span>
-          <button
+          {onClose && <button
             type="button"
             onClick={onClose}
             aria-label="Close custom item form"
             className="cursor-pointer text-mute hover:text-f900"
           >
             <X size={16} />
-          </button>
+          </button>}
         </div>
         <p className="mb-3 text-xs text-mute">
-          For a plant or item that is not in the inventory. It is added to this
-          bill only.
+          {onClose
+            ? "For a plant or item that is not in the inventory. It is added to this bill only."
+            : "Type the item, your own price and the quantity."}
         </p>
         <div className="grid gap-3 sm:grid-cols-[1fr_130px_90px_auto]">
           <input
@@ -558,7 +568,7 @@ function CustomItemForm({
             type="submit"
             className="h-10 cursor-pointer rounded-full bg-f700 px-5 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(34,197,94,.45)]"
           >
-            Add to bill
+            {onClose ? "Add to bill" : "Add item"}
           </motion.button>
         </div>
         {err && (
@@ -570,6 +580,49 @@ function CustomItemForm({
     </motion.form>
   );
 }
+
+/** From / To details of a quotation. */
+function PartyFields({
+  title,
+  value,
+  onChange,
+}: {
+  title: string;
+  value: Party;
+  onChange: (v: Party) => void;
+}) {
+  const field = cx(
+    "h-10 w-full rounded-xl px-3 text-sm text-f900 outline-none placeholder:text-mute focus:ring-2 focus:ring-f600/40",
+    surface,
+    inset,
+  );
+  return (
+    <fieldset className={cx("space-y-3 rounded-xl p-4", surface, raisedSm)}>
+      <legend className="sr-only">{title}</legend>
+      <div className="text-sm font-semibold text-f900">{title}</div>
+      {(
+        [
+          ["name", "Name or business", 150],
+          ["phone", "Phone / WhatsApp", 30],
+          ["address", "Address", 300],
+        ] as const
+      ).map(([key, label, max]) => (
+        <input
+          key={key}
+          value={value[key]}
+          maxLength={max}
+          placeholder={label}
+          aria-label={`${title}: ${label}`}
+          onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+          className={field}
+        />
+      ))}
+    </fieldset>
+  );
+}
+
+const STORE_PARTY: Party = { name: STORE.name, phone: STORE.phone, address: STORE.address };
+const EMPTY_PARTY: Party = { name: "", phone: "", address: "" };
 
 /* ---------------- Page ---------------- */
 export default function POS() {
@@ -583,17 +636,28 @@ export default function POS() {
     isFetching,
   } = usePlants();
 
-  const [cart, setCart] = useState<Line[]>([]);
   const [mode, setMode] = useState<Mode>("sale");
+  // bill and quotation keep their own items, so inventory plants never end up in a quotation
+  const [saleCart, setSaleCart] = useState<Line[]>([]);
+  const [quoteCart, setQuoteCart] = useState<Line[]>([]);
+  const isQuote = mode === "quotation";
+  const cart = isQuote ? quoteCart : saleCart;
+  const setCart = isQuote ? setQuoteCart : setSaleCart;
+  const [from, setFrom] = useState<Party>(STORE_PARTY);
+  const [to, setTo] = useState<Party>(EMPTY_PARTY);
+  const missingParty = isQuote && (!from.name.trim() || !to.name.trim());
   const [category, setCategory] = useState("All");
   const [q, setQ] = useState("");
   const [customer, setCustomer] = useState("");
   const [discount, setDiscount] = useState(0);
   const [delivery, setDelivery] = useState(0);
   const [pay, setPay] = useState<Pay>("Cash");
-  const [doc, setDoc] = useState<BillDoc | null>(null);
+  const [doc, setDoc] = useState<QuoteDoc | null>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
+  const quoteRef = useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const customSeq = useRef(0);
@@ -717,8 +781,7 @@ export default function POS() {
 
   const billInput = useMemo<BillInput>(
     () => ({
-      type: mode,
-      customerName: customer.trim() || "Walk-in Customer",
+      customerName: (isQuote ? to.name : customer).trim() || "Walk-in Customer",
       items: lines.map((l) => ({
         plantId: l.custom ? undefined : l.plant.plantId,
         sectionId: l.custom ? undefined : l.plant.sectionId,
@@ -729,7 +792,7 @@ export default function POS() {
       discountAmount: Math.round(totals.disc * 100) / 100,
       deliveryCharge: delivery,
     }),
-    [mode, customer, lines, totals.disc, delivery],
+    [isQuote, to.name, customer, lines, totals.disc, delivery],
   );
   //  console.log("billInput", billInput);
   // Editing the bill after a failed save abandons the unfinished draft, so retry never mixes two versions.
@@ -742,10 +805,11 @@ export default function POS() {
   }, [cartKey]);
 
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (confirm: boolean) => {
       const snapshot = {
         mode,
         pay,
+        parties: isQuote ? { from, to } : undefined,
         customer: billInput.customerName,
         totals,
         docLines: lines.map((l) => ({
@@ -756,19 +820,23 @@ export default function POS() {
         })),
       };
 
-      const res = await saveBill(billInput, {
-        pay: pay.toLowerCase() as PayMethod,
-        total: Math.round(totals.total * 100) / 100,
-        resume: failedRef.current ?? undefined,
-      });
+      const res =
+        mode === "quotation"
+          ? await saveQuotation(billInput, { from, to }, confirm)
+          : await saveBill(billInput, {
+              pay: pay.toLowerCase() as PayMethod,
+              total: Math.round(totals.total * 100) / 100,
+              resume: failedRef.current ?? undefined,
+            });
       return { ...res, snapshot };
     },
     onSuccess: ({ bill, shareUrl, billId, snapshot }) => {
       failedRef.current = null;
       setSaveError("");
       setActionError("");
-      setDoc(
-        billToDoc(
+      setDoc({
+        ...snapshot.parties,
+        ...billToDoc(
           bill,
           {
             id: billId,
@@ -781,7 +849,7 @@ export default function POS() {
           },
           shareUrl,
         ),
-      );
+      });
       setPending(snapshot.mode === "sale" ? "draft" : null);
     },
     onError: (e) => {
@@ -805,11 +873,7 @@ export default function POS() {
   const convert = useMutation({
     mutationFn: () => {
       if (!doc?.id) throw new Error("This quotation has not been saved yet.");
-      return convertBillToSale(
-        doc.id,
-        pay.toLowerCase() as PayMethod,
-        doc.total,
-      );
+      return convertQuotationToSale(doc.id, pay.toLowerCase() as PayMethod);
     },
     onSuccess: ({ bill, shareUrl }) => {
       setActionError("");
@@ -824,7 +888,9 @@ export default function POS() {
   const voidBill = useMutation({
     mutationFn: () => {
       if (!doc?.id) throw new Error("Nothing to void.");
-      return cancelBill(doc.id, "Voided from POS");
+      return doc.mode === "quotation"
+        ? cancelQuotation(doc.id, "Voided from POS")
+        : cancelBill(doc.id, "Voided from POS");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: inventoryKey }); // stock comes back when a bill is cancelled
@@ -833,7 +899,35 @@ export default function POS() {
     onError: (e: Error) => setActionError(e.message),
   });
 
-  const generate = () => save.mutate();
+  // A bill is saved straight away. A quotation is only shown first; nothing is saved yet.
+  const generate = () => {
+    if (!isQuote) return save.mutate(false);
+    setSaveError("");
+    setDoc({
+      preview: true,
+      no: "Not saved yet",
+      mode: "quotation",
+      date: formatBillDate(),
+      validTill: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      customer: to.name.trim(),
+      from,
+      to,
+      pay,
+      lines: lines.map((l) => ({ name: l.plant.name, qty: l.qty, price: l.plant.price })),
+      ...totals,
+    });
+  };
+
+  const confirmQuote = useMutation({
+    mutationFn: () => confirmQuotation(doc!.id!),
+    onSuccess: (shareUrl) => {
+      setActionError("");
+      setDoc((d) => (d ? { ...d, status: "sent", shareUrl } : d));
+      qc.invalidateQueries({ queryKey: ["quotations"] });
+    },
+    onError: (e: Error) => setActionError(e.message),
+  });
+  const draftQuote = doc?.mode === "quotation" && !!doc.id && doc.status === "draft";
 
   const confirmDraft = useMutation({
     mutationFn: () => {
@@ -872,14 +966,34 @@ export default function POS() {
   };
 
   const download = async () => {
-    if (!doc || !frontRef.current || !backRef.current) return;
+    if (!doc) return;
     setDownloading(true);
     try {
-      await downloadBillPdf([frontRef.current, backRef.current], doc.no);
+      if (doc.mode === "quotation") {
+        if (quoteRef.current) await downloadQuotationPdf(quoteRef.current, doc.no);
+      } else if (frontRef.current && backRef.current) {
+        await downloadBillPdf([frontRef.current, backRef.current], doc.no);
+      }
     } catch (e) {
       console.error("PDF download failed", e);
+      setActionError("Could not create the PDF.");
     } finally {
       setDownloading(false);
+    }
+  };
+
+  useEffect(() => setShareNote(""), [doc?.no]);
+
+  const share = async () => {
+    if (!doc || !quoteRef.current) return;
+    setSharing(true);
+    try {
+      setShareNote(await shareQuotationOnWhatsApp(quoteRef.current, doc));
+    } catch (e) {
+      console.error("Share failed", e);
+      setActionError("Could not share the quotation. Use Download PDF and attach it in WhatsApp.");
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -889,6 +1003,7 @@ export default function POS() {
     setActionError("");
     setConfirmVoid(false);
     setCart([]);
+    setTo(EMPTY_PARTY);
     setCustomer("");
     setDiscount(0);
     setDelivery(0);
@@ -902,13 +1017,13 @@ export default function POS() {
         <section className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <h1 className="text-xl font-bold text-f900">Point of sale</h1>
+              <h1 className="text-xl font-bold text-f900">{isQuote ? "New quotation" : "Point of sale"}</h1>
               <p className="text-xs text-mute">
-                Tap a plant to add it to the bill
+                {isQuote ? "Fill in the details and add your items" : "Tap a plant to add it to the bill"}
               </p>
             </div>
             <div className="ml-auto flex w-full items-center gap-3 sm:w-auto">
-              <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+              {!isQuote && <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
                 <Search
                   size={16}
                   className="absolute top-1/2 left-4 -translate-y-1/2 text-mute"
@@ -923,14 +1038,15 @@ export default function POS() {
                     inset,
                   )}
                 />
-              </label>
+              </label>}
               <button
                 onClick={() => setShowBills(true)}
                 className={cx("flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium text-f900 hover:text-f600", surface, raisedSm)}
               >
                 <ReceiptText size={16} />
-                <span className="hidden sm:inline">Bills</span>
+                <span className="hidden sm:inline">Bills &amp; quotes</span>
               </button>
+              {!isQuote && <>
               <button
                 onClick={() => setShowCustom((v) => !v)}
                 aria-pressed={showCustom}
@@ -960,8 +1076,20 @@ export default function POS() {
                   className={cx(isFetching && "animate-spin")}
                 />
               </button>
+              </>}
             </div>
           </div>
+
+          {isQuote ? (
+            <>
+              <div className="grid gap-4 md:grid-cols-2">
+                <PartyFields title="From" value={from} onChange={setFrom} />
+                <PartyFields title="To" value={to} onChange={setTo} />
+              </div>
+              <CustomItemForm onAdd={addCustom} />
+            </>
+          ) : (
+            <>
 
           <AnimatePresence initial={false}>
             {showCustom && (
@@ -1056,6 +1184,8 @@ export default function POS() {
               )}
             </>
           )}
+            </>
+          )}
         </section>
 
         {/* ---------- Bill / quotation ---------- */}
@@ -1095,7 +1225,7 @@ export default function POS() {
             ))}
           </div>
 
-          <label className="relative">
+          {!isQuote && <label className="relative">
             <User
               size={15}
               className="absolute top-1/2 left-3.5 -translate-y-1/2 text-mute"
@@ -1110,12 +1240,12 @@ export default function POS() {
                 inset,
               )}
             />
-          </label>
+          </label>}
 
           {/* Cart header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-f900">
-              <ShoppingBag size={16} /> Cart
+              <ShoppingBag size={16} /> {isQuote ? "Items" : "Cart"}
               <motion.span
                 key={itemCount}
                 animate={{ scale: [1, 1.35, 1] }}
@@ -1156,7 +1286,7 @@ export default function POS() {
                   >
                     <Leaf size={26} />
                   </motion.span>
-                  Pick a plant from the list, or add a custom item.
+                  {isQuote ? "No items yet. Add one with the form." : "Pick a plant from the list, or add a custom item."}
                 </motion.div>
               )}
               {lines.map(({ id, qty, plant: p, basePrice, custom }) => (
@@ -1183,7 +1313,7 @@ export default function POS() {
                       <span className="truncate font-medium text-f900">
                         {p.name}
                       </span>
-                      {custom && (
+                      {custom && !isQuote && (
                         <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
                           Custom
                         </span>
@@ -1340,10 +1470,14 @@ export default function POS() {
             </p>
           )}
 
+          {missingParty && (
+            <p className="text-xs text-mute">Enter the From and To names to continue.</p>
+          )}
+
           <motion.button
             whileHover={lines.length ? { scale: 1.02 } : undefined}
             whileTap={lines.length ? { scale: 0.97 } : undefined}
-            disabled={!lines.length || save.isPending}
+            disabled={!lines.length || missingParty || save.isPending}
             onClick={generate}
             className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-f700 font-semibold text-white shadow-[0_6px_24px_rgba(34,197,94,.5)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
           >
@@ -1360,7 +1494,7 @@ export default function POS() {
                 ? "Retry"
                 : mode === "sale"
                   ? "Generate bill"
-                  : "Generate quotation"}
+                  : "Preview quotation"}
           </motion.button>
         </aside>
       </div>
@@ -1408,7 +1542,11 @@ export default function POS() {
                             ? "Draft bill: please confirm"
                             : pending === "unpaid"
                               ? "Confirmed, payment pending"
-                              : doc.mode === "sale"
+                              : doc.preview
+                            ? "Check it before saving"
+                            : draftQuote
+                            ? "Saved as draft"
+                            : doc.mode === "sale"
                             ? "Bill ready"
                             : "Quotation ready"}
                         </div>
@@ -1431,7 +1569,11 @@ export default function POS() {
                     </div>
 
                     <div className="flex flex-wrap items-start justify-center gap-8 py-6">
-                      {[
+                      {doc.mode === "quotation" ? (
+                        <div className="flex flex-col gap-4 shadow-xl" style={{ zoom: 0.72 }}>
+                          <QuotationPages doc={doc} />
+                        </div>
+                      ) : [
                         {
                           label: "Front",
                           rot: -1.5,
@@ -1463,7 +1605,35 @@ export default function POS() {
                       ))}
                     </div>
 
-                    {pending ? (
+                    {doc.preview || draftQuote ? (
+                      <div className="flex flex-wrap items-center justify-end gap-3">
+                        {saveError && <p role="alert" className="mr-auto text-xs text-red-600">{saveError}</p>}
+                        {draftQuote && <p className="mr-auto text-xs text-mute">You can also confirm it later from Bills &amp; quotes.</p>}
+                        <button
+                          onClick={draftQuote ? reset : close}
+                          disabled={save.isPending || confirmQuote.isPending}
+                          className={cx("h-12 cursor-pointer rounded-full px-6 text-sm font-semibold text-f900 disabled:opacity-60", surface, raisedSm)}
+                        >
+                          {draftQuote ? "New quotation" : "Back to edit"}
+                        </button>
+                        {!draftQuote && (
+                          <button
+                            onClick={() => save.mutate(false)}
+                            disabled={save.isPending}
+                            className={cx("h-12 cursor-pointer rounded-full px-6 text-sm font-semibold text-f900 disabled:opacity-60", surface, raisedSm)}
+                          >
+                            Save as draft
+                          </button>
+                        )}
+                        <button
+                          onClick={() => (draftQuote ? confirmQuote.mutate() : save.mutate(true))}
+                          disabled={save.isPending || confirmQuote.isPending}
+                          className="h-12 cursor-pointer rounded-full bg-f700 px-8 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-70"
+                        >
+                          {save.isPending || confirmQuote.isPending ? "Saving…" : "Confirm quotation"}
+                        </button>
+                      </div>
+                    ) : pending ? (
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
                           <span className="text-xs text-mute">Paid by</span>
@@ -1515,7 +1685,17 @@ export default function POS() {
                       </div>
                     ) : (
                       <>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className={cx("grid grid-cols-1 gap-3", doc.mode === "quotation" ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+                      {doc.mode === "quotation" && (
+                        <button
+                          onClick={share}
+                          disabled={sharing}
+                          className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#128c4a] text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-70"
+                        >
+                          {sharing ? <RefreshCw size={16} className="animate-spin" /> : <MessageCircle size={16} />}
+                          {sharing ? "Preparing PDF…" : "Share on WhatsApp"}
+                        </button>
+                      )}
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.97 }}
@@ -1555,6 +1735,8 @@ export default function POS() {
                         {doc.id ? "New sale" : "Done"}
                       </motion.button>
                     </div>
+
+                    {shareNote && <p role="status" className="mt-2 text-xs text-f700">{shareNote}</p>}
 
                     {doc.id && (
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4">
@@ -1642,10 +1824,16 @@ export default function POS() {
           {/* Off-screen copy used for printing and for the PDF (no torn edges, exact receipt width) */}
           {doc && (
             <>
-              <style>{BILL_PRINT_CSS}</style>
-              <div className="pos-sheet" aria-hidden>
-                <BillFront ref={frontRef} doc={doc} />
-                <BillBack ref={backRef} doc={doc} />
+              <style>{doc.mode === "quotation" ? QUOTE_PRINT_CSS : BILL_PRINT_CSS}</style>
+              <div className="pos-sheet" aria-hidden ref={quoteRef}>
+                {doc.mode === "quotation" ? (
+                  <QuotationPages doc={doc} />
+                ) : (
+                  <>
+                    <BillFront ref={frontRef} doc={doc} />
+                    <BillBack ref={backRef} doc={doc} />
+                  </>
+                )}
               </div>
             </>
           )}

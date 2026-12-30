@@ -234,7 +234,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
               initial={false}
               animate={{ width: expanded ? 232 : 64 }}
               transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex h-full flex-col rounded-xl bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
+             className="flex h-full flex-col rounded-[50px] bg-f900 px-3 py-5 text-white shadow-xl shadow-black/20 ring-1 ring-white/5 [@media(max-height:700px)]:py-3"
             >
               {/* Brand */}
               <div className="relative mb-5 h-10 w-10 shrink-0 [@media(max-height:700px)]:mb-3">
@@ -258,7 +258,7 @@ export default function App({ onLogout }: { onLogout: () => void }) {
 
               {/* Main navigation */}
               <nav
-                className="mt-3 flex min-h-0 grow flex-col [@media(max-height:640px)]:overflow-y-auto gap-1.5 [@media(max-height:700px)]:gap-1.5"
+                className="mt-3 flex min-h-0 bg-red grow flex-col [@media(max-height:640px)]:overflow-y-auto gap-1.5 [@media(max-height:700px)]:gap-1.5"
                 aria-label="Main"
               >
                 {nav

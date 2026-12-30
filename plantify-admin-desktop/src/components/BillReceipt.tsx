@@ -35,6 +35,7 @@ export type BillDoc = {
   shareUrl?: string; // public bill link from /bills/:id/share, used for the QR codes
   mode: "sale" | "quotation";
   date: string;
+  validTill?: string; // quotations only
   customer: string;
   pay: string;
   note?: string; // replaces the "Paid by" line, e.g. on a reprint with a balance due

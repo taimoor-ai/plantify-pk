@@ -7,7 +7,6 @@ import { formatBillDate, type BillDoc } from "../components/BillReceipt";
  *   POST /bills                 createBill
  *   POST /bills/:id/confirm     confirm   (server reduces stock)
  *   POST /bills/:id/payments    addBillPayment
- *   POST /bills/:id/convert     convert   (quotation -> bill)
  *   POST /bills/:id/cancel      cancel    (void)
  *   GET  /bills/:id             getBill
  *   GET  /bills/:id/share       getBillShare (public link used in the receipt QR)
@@ -15,6 +14,8 @@ import { formatBillDate, type BillDoc } from "../components/BillReceipt";
  * shortcut: the request/response FIELD NAMES below are guessed, because the
  * validation schemas (billBody, paymentBody, cancelBody) were not shared.
  * Everything that depends on them lives in toBillBody() and billToDoc().
+ *
+ * Quotations have their own routes: see useQuotations.ts.
  * ===================================================================== */
 
 export type PayMethod = "cash" | "card" | "online";
@@ -22,7 +23,6 @@ export type Step = "create" | "confirm" | "payment";
 export type ResumePoint = { billId?: string; step: Step };
 
 export type BillInput = {
-  type: "sale" | "quotation";
   customerName: string; // typed name; the backend takes a customer id, so this goes into notes
   items: { plantId?: string; sectionId?: string; name: string; quantity: number; unitPrice: number }[];
   discountAmount: number; // rupees
@@ -41,10 +41,10 @@ export class BillStepError extends Error {
 }
 
 /* ---------------- helpers ---------------- */
-const unwrap = (res: any) => res.data?.data ?? res.data;
-const idOf = (x: any): string => String(x?._id ?? x?.id ?? "");
+export const unwrap = (res: any) => res.data?.data ?? res.data;
+export const idOf = (x: any): string => String(x?._id ?? x?.id ?? "");
 
-function errMsg(err: unknown, fallback: string) {
+export function errMsg(err: unknown, fallback: string) {
   if (axios.isAxiosError(err)) {
     if (!err.response) return "Cannot reach the server. Is the backend running?";
     const data = err.response.data;
@@ -64,21 +64,15 @@ function errMsg(err: unknown, fallback: string) {
 
 /**
  * Body for POST /bills, shaped from the createBill controller:
- * { type: 'bill' | 'quotation', customer?, items, discount: { type, value }, deliveryCharge, notes, validUntil }.
+ * { type: 'bill', customer?, items, discount: { type, value }, deliveryCharge, notes }.
  * Totals are computed by the server.
  * shortcut: the item line fields are guessed; change ITEM below to match buildItems / billBody.
  */
 const ITEM = { inventory: "inventory", quantity: "quantity", price: "price" } as const;
 
 function toBillBody(i: BillInput) {
-  const isQuote = i.type === "quotation";
-
-  const validUntil = new Date(
-    Date.now() + 7 * 24 * 60 * 60 * 1000
-  ).toISOString();
-
   return {
-    type: isQuote ? "quotation" : "bill",
+    type: "bill",
 
     items: i.items.map((x) => ({
       // `plant` links the line to the catalog, so confirm can reduce its stock
@@ -104,8 +98,6 @@ function toBillBody(i: BillInput) {
     ...(i.customerName && i.customerName !== "Walk-in Customer"
       ? { notes: `Customer: ${i.customerName}` }
       : {}),
-
-    ...(isQuote ? { validUntil } : {}),
   };
 }
 
@@ -118,8 +110,6 @@ export const confirmBill = async (id: string) => unwrap(await api.post(`/bills/$
 
 export const addBillPayment = async (id: string, p: { method: PayMethod; amount: number }) =>
   unwrap(await api.post(`/bills/${id}/payments`, { method: p.method, amount: p.amount })); // adjust to paymentBody
-
-export const convertBill = async (id: string) => unwrap(await api.post(`/bills/${id}/convert`, {}));
 
 export const cancelBill = async (id: string, reason?: string) => {
   try {
@@ -151,7 +141,7 @@ async function bundle(billId: string) {
 }
 
 /**
- * Bills and quotations are only created here. A bill is confirmed later with confirmSale().
+ * Bills are only created here. A bill is confirmed later with confirmSale().
  * If a later step fails the draft already exists, so pass `resume` to continue from that step
  * instead of creating a duplicate.
  */
@@ -189,25 +179,6 @@ export async function confirmSale(id: string, method: PayMethod, total: number, 
   return bundle(id);
 }
 
-/** Quotation -> bill: convert, confirm, then take payment. */
-export async function convertBillToSale(id: string, method: PayMethod, total: number) {
-  let billId = id;
-  try {
-    const converted = await convertBill(id);
-    billId = idOf(converted) || id;
-    try {
-      await confirmBill(billId);
-    } catch (e) {
-      // shortcut: if convert already confirms the bill, the server answers 409; carry on.
-      if (!(axios.isAxiosError(e) && e.response?.status === 409)) throw e;
-    }
-    await addBillPayment(billId, { method, amount: total });
-  } catch (e) {
-    throw new Error(errMsg(e, "Could not convert the quotation."));
-  }
-  return bundle(billId);
-}
-
 /* ---------------- server bill -> receipt ---------------- */
 const pick = (...vals: unknown[]) => {
   for (const v of vals) {
@@ -229,6 +200,7 @@ export function billToDoc(b: any, base: DocBase, shareUrl?: string): BillDoc {
     no: String(b?.number ?? b?.billNumber ?? b?.billNo ?? b?.quotationNumber ?? base.no ?? (id ? id.slice(-6).toUpperCase() : "—")),
     status: b?.status ? String(b.status) : base.status,
     date: created && !Number.isNaN(+created) ? formatBillDate(created) : base.date,
+    validTill: b?.validTill ? formatBillDate(new Date(b.validTill)).split(" – ")[0] : base.validTill,
     subtotal: pick(b?.subtotal, b?.subTotal) ?? base.subtotal,
     disc: pick(b?.discountAmount) ?? base.disc,
     delivery: pick(b?.deliveryCharge) ?? base.delivery,

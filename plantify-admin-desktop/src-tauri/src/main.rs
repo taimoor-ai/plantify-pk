@@ -4,6 +4,7 @@ mod irrigation;
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             irrigation::start(app.handle().clone());
             Ok(())
